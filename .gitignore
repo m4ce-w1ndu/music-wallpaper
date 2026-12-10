@@ -1,0 +1,18 @@
+# Note personali e file specifici della macchina locale
+file.md
+previous-wallpaper.txt
+
+# Placeholder vuoti
+helper/web/fonts/Montserrat.ttf
+helper/web/fonts/OFL.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

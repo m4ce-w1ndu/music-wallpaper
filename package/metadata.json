@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "org.luca.spotifyearth",
+    "Name": "Spotify Vinyl",
+    "Description": "Visualizzatore, testi sincronizzati, vinile con copertina e controlli di Spotify",
+    "Icon": "preferences-desktop-wallpaper",
+    "License": "GPL-2.0+",
+    "Version": "1.0",
+    "Authors": [{ "Name": "Luca" }]
+  },
+  "KPackageStructure": "Plasma/Wallpaper",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

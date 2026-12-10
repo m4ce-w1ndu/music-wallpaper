@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spotify Vinyl</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="earth"></canvas>
+  <canvas id="meteors"></canvas>
+  <canvas id="smoke"></canvas>
+
+  <div id="clock">
+    <div class="time">--:--</div>
+    <div class="date"></div>
+    <div id="weather"></div>
+  </div>
+
+  <div id="lyrics"></div>
+
+  <div id="viz">
+    <canvas id="vizc"></canvas>
+    <div id="art"><div class="img"></div></div>
+  </div>
+
+  <div id="moonwrap">
+    <svg id="progress" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" /></svg>
+    <div id="moon"><div class="disc"><div class="label"></div></div></div>
+    <div id="controls" class="item">
+      <button data-cmd="previous" title="Precedente"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button>
+      <button data-cmd="play-pause" title="Play/Pausa" id="pp"><svg viewBox="0 0 24 24"><path class="play" d="M8 5v14l11-7z"/><path class="pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+      <button data-cmd="next" title="Successivo"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+    </div>
+    <div id="now" class="item">
+      <div class="thumb"></div>
+      <div class="meta">
+        <div class="label">NOW PLAYING</div>
+        <div class="title">Spotify</div>
+        <div class="artist">in attesa…</div>
+      </div>
+    </div>
+    <div id="upnext" class="item"></div>
+    <div id="history"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

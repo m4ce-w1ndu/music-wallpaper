@@ -1,0 +1,252 @@
+@font-face {
+  font-family: "Archivo Black";
+  src: url(fonts/archivo-black.woff2) format("woff2");
+  font-display: block;
+}
+@font-face {
+  font-family: "Inter";
+  src: url(fonts/inter.woff2) format("woff2");
+  font-weight: 200 700;
+  font-display: block;
+}
+
+:root {
+  --fg: #eef2f7;
+  --fg-dim: rgba(238, 242, 247, 0.55);
+  --glass: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glow: rgba(200, 225, 255, 0.55);
+  /* spazio riservato al pannello di KDE in basso (override con ?bottom=) */
+  --bottom: 56px;
+  --moon: 250px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--fg);
+  font-family: "Inter", sans-serif;
+  user-select: none;
+  cursor: default;
+}
+
+#earth { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#meteors { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#smoke { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: blur(6px); }
+#wisp { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: blur(1.2px); }
+
+/* ---------------------------------------------------------------- clock -- */
+#clock {
+  position: fixed; top: 28px; right: 40px;
+  text-align: right;
+  text-shadow: 0 0 18px rgba(0, 0, 0, 0.6);
+}
+#clock .time {
+  font-weight: 200; font-size: 64px; letter-spacing: 1px;
+  line-height: 1; font-variant-numeric: tabular-nums;
+  color: rgba(238, 242, 247, 0.78);
+}
+#clock .date {
+  margin-top: 6px; font-size: 13px; font-weight: 400;
+  letter-spacing: 3px; text-transform: uppercase; color: var(--fg-dim);
+}
+
+/* --------------------------------------------------------------- lyrics -- */
+#lyrics {
+  position: fixed; left: 6vw; top: 14vh;
+  width: 34vw; height: 30vh;
+  pointer-events: none;
+}
+#lyrics .line {
+  position: absolute; left: 0; top: 0; width: 100%;
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  column-gap: 0.28em; row-gap: 0;
+  font-family: "Archivo Black", "Inter", sans-serif;
+  font-size: clamp(34px, 3.4vw, 64px);
+  line-height: 1.02;
+  text-transform: uppercase;
+  transition: opacity 0.7s ease, filter 0.7s ease, transform 0.7s ease;
+}
+#lyrics .line.out { opacity: 0; filter: blur(8px); transform: translateY(-18px); }
+#lyrics .w {
+  display: inline-block;
+  opacity: 0; transform: translateY(14px) scale(0.96); filter: blur(6px);
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(.2,.8,.2,1), filter 0.35s ease;
+  color: var(--fg);
+  text-shadow: 0 0 22px rgba(190, 215, 255, 0.35), 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+#lyrics .w.small { font-size: 0.55em; font-family: "Inter", sans-serif; font-weight: 700; }
+#lyrics .w.on { opacity: 1; transform: none; filter: none; }
+
+/* ----------------------------------------------------------- visualizer -- */
+#viz {
+  position: fixed;
+  left: 50%; top: 56%;
+  width: 480px; height: 480px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#vizc { position: absolute; inset: 0; width: 100%; height: 100%; }
+#art {
+  position: absolute; left: 50%; top: 50%;
+  width: 176px; height: 176px;
+  transform: translate(-50%, -50%) scale(var(--pulse, 1));
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 60px 16px var(--glow), 0 0 0 2px rgba(255, 255, 255, 0.5);
+}
+#art .img {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 35% 30%, #3a4150, #0b0d10) center / cover;
+  filter: grayscale(var(--art-gray, 0.35)) contrast(1.05);
+  transition: opacity 0.6s ease;
+  animation: spin 40s linear infinite;
+  animation-play-state: paused;
+}
+body.playing #art .img { animation-play-state: running; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* --------------------------------------------------------------- moon -- */
+#moonwrap {
+  position: fixed;
+  left: 36px;
+  bottom: calc(var(--bottom) + 46px);
+  width: var(--moon); height: var(--moon);
+}
+/* vinile: solchi + etichetta con la copertina; il riflesso resta fermo */
+#moon {
+  position: absolute; inset: 0; border-radius: 50%;
+  box-shadow: 0 0 0 2px #1e1e1e, 0 14px 40px rgba(0, 0, 0, 0.85), 0 0 70px rgba(200, 220, 255, 0.10);
+}
+#moon .disc {
+  position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 34%, rgba(255,255,255,0.05) 34.5% 35.2%, transparent 35.8% 47%, rgba(255,255,255,0.045) 47.5% 48.2%, transparent 48.8% 61%, rgba(255,255,255,0.05) 61.5% 62.2%, transparent 62.8%),
+    repeating-radial-gradient(circle, #0c0c0d 0 1px, #19191b 1.6px 2.6px);
+  animation: spin 7s linear infinite;
+  animation-play-state: paused;
+}
+body.playing #moon .disc { animation-play-state: running; }
+#moon .label {
+  position: absolute; inset: 22%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #3a4150, #12151b) center / cover;
+  box-shadow: 0 0 0 3px #0a0a0a, 0 0 0 5px rgba(255, 255, 255, 0.06);
+}
+#moon .label::after {      /* foro centrale */
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 7%; height: 7%; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #050505; box-shadow: 0 0 0 1px rgba(255,255,255,0.15);
+}
+#moon::after {             /* riflesso di luce sui solchi */
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent 0deg, rgba(255,255,255,0.13) 25deg, transparent 55deg,
+                             transparent 180deg, rgba(255,255,255,0.10) 205deg, transparent 235deg);
+  pointer-events: none;
+}
+
+#progress {
+  position: absolute; inset: -14px;
+  width: calc(100% + 28px); height: calc(100% + 28px);
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+#progress circle {
+  fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 0.6;
+  stroke-linecap: round;
+  stroke-dasharray: 0 302;
+  filter: drop-shadow(0 0 2px rgba(255,255,255,0.8));
+}
+
+.item {
+  position: absolute; left: 0; top: 0;
+  transform-origin: 0 50%;
+  white-space: nowrap;
+}
+
+#controls { display: flex; gap: 10px; }
+#controls button {
+  width: 38px; height: 38px; border-radius: 11px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(8px);
+  color: var(--fg);
+  display: grid; place-items: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+#controls button:hover, #controls button.hover { background: rgba(255,255,255,0.18); }
+#controls button:active, #controls button.press { transform: scale(0.92); }
+#controls svg { width: 18px; height: 18px; fill: currentColor; }
+#pp .pause { display: none; }
+body.playing #pp .pause { display: inline; }
+body.playing #pp .play { display: none; }
+
+#now { display: flex; align-items: center; gap: 12px; }
+#now .thumb, .hist .thumb {
+  flex: none; border-radius: 6px;
+  background: #222 center / cover;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.6);
+}
+#now .thumb { width: 54px; height: 54px; }
+#now .label { font-size: 10px; letter-spacing: 2.5px; font-weight: 700; color: var(--fg-dim); }
+#now .title {
+  font-family: "Archivo Black", sans-serif; font-size: 22px; line-height: 1.1;
+  max-width: 340px; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 0 14px rgba(0,0,0,0.8);
+}
+#now .artist, .hist .artist { font-size: 13px; color: var(--fg-dim); font-weight: 500; }
+
+.hist { display: flex; align-items: center; gap: 10px; transition: opacity 0.5s; }
+.hist .thumb { width: 34px; height: 34px; }
+.hist .thumb:not([style*="url"]) { display: none; }
+.hist .title {
+  font-family: "Archivo Black", sans-serif; font-size: 15px;
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 0 10px rgba(0,0,0,0.8);
+}
+
+/* ------------------------------------------------------------- weather -- */
+#weather {
+  margin-top: 10px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  font-size: 13px; font-weight: 400; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--fg-dim);
+  opacity: 0; transition: opacity 0.6s;
+}
+#weather.on { opacity: 1; }
+#weather svg { width: 30px; height: 30px; filter: drop-shadow(0 0 8px rgba(0,0,0,0.6)); }
+#weather .t { font-size: 26px; font-weight: 300; letter-spacing: 0; color: rgba(238, 242, 247, 0.85); }
+#weather .sep { opacity: 0.4; }
+
+body.idle #lyrics, body.idle #viz { opacity: 0.35; }
+#viz, #lyrics { transition: opacity 1s ease; }
+
+/* ------------------------------------------------------------- up next -- */
+#upnext { display: none; align-items: center; gap: 10px; }
+#upnext.on { display: flex; }
+#upnext .thumb {
+  flex: none; width: 40px; height: 40px; border-radius: 6px;
+  background: #222 center / cover; box-shadow: 0 2px 10px rgba(0,0,0,0.6);
+}
+#upnext .thumb:not([style*="url"]) { display: none; }
+#upnext .label { font-size: 9px; letter-spacing: 2.5px; font-weight: 700; color: var(--fg-dim); }
+#upnext .title {
+  font-family: "Archivo Black", sans-serif; font-size: 16px; line-height: 1.1;
+  max-width: 280px; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 0 10px rgba(0,0,0,0.8);
+}
+#upnext .artist { font-size: 12px; color: var(--fg-dim); font-weight: 500; }
+
+/* --------------------------------------------------------------- buddy -- */
+#buddy {
+  /* in piedi sul bordo del pannello, in basso a destra */
+  position: fixed; right: 40px; bottom: calc(var(--bottom) - 4px);
+  pointer-events: none;
+  image-rendering: pixelated;
+  opacity: 0; transition: opacity 0.8s ease;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.7));
+}
