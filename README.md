@@ -232,7 +232,7 @@ music-wallpaper/
         ├── style.css                  # layout, vinile, testi, colori
         ├── app.js                     # stelle, visualizzatore, testi, lista, meteo, demo
         ├── beat.js                    # rilevamento dei battiti e del BPM
-        ├── smoke.js                   # nebbia e lampi
+        ├── smoke.js                   # nebbia e lampi (WebGL, buffer a 16 bit + dithering)
         ├── lib/three.module.min.js    # three.js r160
         └── fonts/                     # Archivo Black, Inter
 ```

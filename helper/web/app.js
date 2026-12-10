@@ -431,17 +431,18 @@ function frame(t) {
   camera.position.x = Math.sin(t * 0.00004) * 0.06;
   camera.position.y = Math.cos(t * 0.00003) * 0.03;
   camera.lookAt(0, 0, 0);
+  smokeFx.frame(t);
   renderer.render(scene, camera);
+  smokeFx.render(t);
 
   drawViz(t, dt);
   beatFx.update(t);
-  smokeFx.frame(t);
   updateLyrics();
   updateProgress();
 }
 
 const beatFx = createBeat(() => bass, () => S.state.status === "Playing");
-const smokeFx = createSmoke($("#smoke"), {
+const smokeFx = createSmoke(renderer, {
   beat: beatFx, getBass: () => bass,
   isPlaying: () => S.state.status === "Playing", amount: parseFloat(Q.get("smoke") ?? "1") });
 
@@ -452,6 +453,7 @@ tickClock();
 setInterval(tickClock, 1000);
 if (OPT.demo) demo(); else connect();
 requestAnimationFrame(frame);
+
 
 // Stelle cadenti: ciclo separato a piena frequenza (60 fps), sono veloci e a
 // 30 fps scatterebbero. Quando non ce ne sono non disegna niente.
