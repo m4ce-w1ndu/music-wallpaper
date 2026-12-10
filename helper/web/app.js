@@ -201,7 +201,22 @@ function buildLine(text) {
     el.appendChild(s);
   });
   lyricsEl.appendChild(el);
+  fitLine(el);
   return el;
+}
+
+// Righe lunghe: rimpicciolisce il testo finché non sta sopra pulsanti e vinile
+// (mai tagliato). Le parole partono traslate, ma l'altezza del blocco non cambia.
+function fitLine(el) {
+  const top = lyricsEl.getBoundingClientRect().top;
+  const obstacles = [$("#controls"), $("#moonwrap")].map((x) => x.getBoundingClientRect().top);
+  const avail = Math.min(...obstacles) - 28 - top;
+  if (avail <= 0) return;
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  for (let i = 0; i < 30 && el.offsetHeight > avail && size > 14; i++) {
+    size *= 0.93;
+    el.style.fontSize = size.toFixed(1) + "px";
+  }
 }
 
 // Brani senza testo: titolo / artista / album a rotazione per tutta la durata.
