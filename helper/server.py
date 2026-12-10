@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Spotify Earth wallpaper helper.
+"""Music wallpaper helper.
 
 Serves the wallpaper web page on http://127.0.0.1:8765/ and pushes live data
 to it over Server-Sent Events (/events):
 
-  * Spotify state via playerctl (MPRIS)
-  * audio spectrum via cava
+  * state of any MPRIS player via playerctl (music only, videos are ignored)
+  * audio spectrum via cava, fed with the active player's own audio stream
   * synced lyrics from lrclib.net (cached on disk)
   * recently played tracks (persisted)
   * weather from open-meteo.com (optional, see config.json)
@@ -34,7 +34,6 @@ from pathlib import Path
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("SEW_PORT", "8765"))
-PLAYER = os.environ.get("SEW_PLAYER", "spotify")
 WEB_DIR = Path(__file__).resolve().parent / "web"
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "spotify-earth-wallpaper"
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "spotify-earth-wallpaper"
@@ -42,6 +41,9 @@ CONFIG_FILE = CONFIG_DIR / "config.json"
 USER_AGENT = "spotify-earth-wallpaper/1.0 (local desktop wallpaper)"
 BARS = 64
 HISTORY_LEN = 8
+
+# Non sono player locali (es. telefono via KDE Connect): ignorati di default.
+DEFAULT_IGNORED = ["kdeconnect"]
 
 DEFAULT_CONFIG = {
     # Città per il meteo (es. "Milano"). Vuoto = meteo disattivato.
@@ -51,6 +53,15 @@ DEFAULT_CONFIG = {
     "longitude": None,
     "temperature_unit": "celsius",
     "language": "it",
+    # Player da ignorare / da usare in esclusiva (nomi MPRIS, es. "spotify", "firefox").
+    "ignore_players": DEFAULT_IGNORED,
+    "players": [],
+    # Player extra da considerare sempre musicali.
+    "music_players": [],
+    # "auto" = solo musica (i video sono ignorati), "all" = qualsiasi cosa.
+    "music_detection": "auto",
+    # Se lo stream audio del player non si trova, usa l'audio di sistema.
+    "audio_fallback_system": True,
     # Client ID di un'app su developer.spotify.com (per il "prossimo brano").
     # Redirect URI da registrare: http://127.0.0.1:8765/callback
     "spotify_client_id": "",
@@ -122,20 +133,127 @@ class Hub:
 hub = Hub()
 
 
-# ------------------------------------------------------------------ Spotify --
+# ------------------------------------------------------------------ players --
+# Qualsiasi player MPRIS (Spotify, Strawberry, Elisa, mpv, browser…), ma solo
+# se sta riproducendo musica: i video vengono ignorati (vedi classify()).
 
 FMT = "\t".join([
-    "{{status}}", "{{mpris:trackid}}", "{{xesam:title}}", "{{artist}}",
-    "{{xesam:album}}", "{{mpris:artUrl}}", "{{mpris:length}}", "{{volume}}",
+    "{{playerInstance}}", "{{status}}", "{{mpris:trackid}}", "{{xesam:title}}", "{{artist}}",
+    "{{xesam:album}}", "{{mpris:artUrl}}", "{{mpris:length}}", "{{xesam:url}}",
 ])
 
+# Lettori nati per la musica: tutto quello che riproducono conta come musica.
+MUSIC_PLAYERS = {
+    "spotify", "spotube", "ncspot", "spotify-qt", "psst", "strawberry", "clementine", "elisa",
+    "rhythmbox", "lollypop", "audacious", "deadbeef", "amarok", "cantata", "quodlibet",
+    "tauon", "cider", "tidal-hifi", "youtube-music", "ytmdesktop", "feishin", "sonixd",
+    "sublime-music", "supersonic", "amberol", "g4music", "gapless", "euphonica", "musikcube",
+    "cmus", "mpd", "mpdris2", "mopidy", "moc", "termusic", "kew", "harmonoid", "nuclear",
+    "fooyin", "guayadeque", "exaile", "gmusicbrowser", "pragha", "museeks", "tauonmb",
+    "plexamp", "deezer", "deezer-enhanced", "qobuz", "apple-music", "high-tide", "shortwave",
+}
+VIDEO_EXT = {".mp4", ".mkv", ".webm", ".avi", ".mov", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg",
+             ".ts", ".m2ts", ".3gp", ".ogv", ".vob"}
+AUDIO_EXT = {".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".wav", ".wv", ".ape",
+             ".alac", ".aiff", ".aif", ".dsf", ".dff", ".mka", ".mpc", ".wma", ".tta"}
+MUSIC_HOSTS = ("music.youtube.com", "soundcloud.com", "bandcamp.com", "open.spotify.com",
+               "deezer.com", "tidal.com", "listen.tidal.com", "music.apple.com", "mixcloud.com",
+               "music.amazon", "qobuz.com", "jamendo.com", "last.fm", "audiomack.com")
+VIDEO_HOSTS = ("youtube.com", "youtu.be", "twitch.tv", "netflix.com", "vimeo.com",
+               "primevideo.com", "disneyplus.com", "dailymotion.com", "tiktok.com",
+               "raiplay.it", "mediasetinfinity", "crunchyroll.com", "max.com", "hbomax.com")
+MAX_SONG_LEN = 20 * 60  # oltre i 20 minuti non è (quasi mai) una canzone
 
-class Spotify:
+
+def _base(instance):
+    """'firefox.instance_1_42' -> 'firefox', 'kdeconnect.mpris_ab' -> 'kdeconnect'."""
+    return instance.split(".")[0].lower()
+
+
+def _matches(instance, names):
+    inst, base = instance.lower(), _base(instance)
+    return any(n and (base == n or inst.startswith(n)) for n in names)
+
+
+def _url_verdict(url):
+    """True = musica, False = video, None = non si capisce dall'URL."""
+    try:
+        u = urllib.parse.urlparse(url)
+    except ValueError:
+        return None
+    if u.scheme in ("file", ""):
+        ext = os.path.splitext(urllib.parse.unquote(u.path))[1].lower()
+        return True if ext in AUDIO_EXT else False if ext in VIDEO_EXT else None
+    host = (u.hostname or "").lower()
+    if any(host == h or host.endswith("." + h) or h in host for h in MUSIC_HOSTS):
+        return True
+    if any(host == h or host.endswith("." + h) for h in VIDEO_HOSTS):
+        return False
+    return None
+
+
+def classify(p, cfg):
+    """True = musica, False = no, None = dubbio (lo decide LRCLIB)."""
+    lower = lambda xs: [str(x).lower() for x in xs or []]  # noqa: E731
+    if not p["title"]:
+        return False
+    if _matches(p["player"], lower(cfg.get("ignore_players", DEFAULT_IGNORED))):
+        return False
+    allow = lower(cfg.get("players"))
+    if allow:
+        return _matches(p["player"], allow)
+    if cfg.get("music_detection") == "all":
+        return True
+    if _matches(p["player"], MUSIC_PLAYERS | set(lower(cfg.get("music_players")))):
+        return True
+    if p["url"]:
+        v = _url_verdict(p["url"])
+        if v is not None:
+            return v
+    if p["length"] > MAX_SONG_LEN:
+        return False
+    if p["album"] and p["artist"]:
+        return True  # file taggato o servizio musicale (YouTube Music, Spotify web…)
+    return None
+
+
+def _parse_line(line):
+    parts = line.rstrip("\n").split("\t")
+    if len(parts) < 9 or not parts[0]:
+        return None
+    inst, status, trackid, title, artist, album, art, length, url = parts[:9]
+    try:
+        length_s = int(length) / 1e6
+    except ValueError:
+        length_s = 0
+    return {"player": inst, "status": status or "Stopped", "trackid": trackid,
+            "title": title.strip(), "artist": artist.strip(), "album": album.strip(),
+            "art": art, "length": length_s, "url": url}
+
+
+def _art_url(art):
+    """Le copertine locali (file://) passano dall'helper: la pagina non può aprirle."""
+    if art.startswith("file://"):
+        return "/art?f=" + urllib.parse.quote(urllib.parse.unquote(urllib.parse.urlparse(art).path))
+    if art.startswith("/"):
+        return "/art?f=" + urllib.parse.quote(art)
+    return art
+
+
+class Players:
     def __init__(self):
         self.state = {"status": "Stopped", "title": "", "artist": "", "album": "",
-                      "art": "", "length": 0, "position": 0, "trackid": "", "ts": time.time()}
+                      "art": "", "length": 0, "position": 0, "trackid": "", "player": "",
+                      "ts": time.time()}
         self.history = self._load_history()
         self.lock = threading.Lock()
+        self.table = {}          # instance -> ultimo stato letto
+        self.playing_since = {}  # instance -> quando è passato a Playing
+        self.verdicts = {}       # (player, artist, title) -> True/False/None (in verifica)
+        self.active = None
+        self.last_track = None
+        self._sig = None
+        self.changed = threading.Event()  # sveglia il router audio
 
     # -- history
     def _load_history(self):
@@ -161,63 +279,133 @@ class Spotify:
 
     # -- playerctl
     @staticmethod
-    def ctl(*args, timeout=3):
+    def run(args, player=None, timeout=3):
+        cmd = ["playerctl"] + (["-p", player] if player else []) + list(args)
         try:
-            r = subprocess.run(["playerctl", "-p", PLAYER, *args],
-                               capture_output=True, text=True, timeout=timeout)
-            return r.stdout.strip() if r.returncode == 0 else None
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+            return r.stdout if r.returncode == 0 else None
         except Exception:  # noqa: BLE001
             return None
 
-    def _position(self):
-        p = self.ctl("position")
+    def ctl(self, *args):
+        with self.lock:
+            player = self.active
+        if player:
+            self.run(args, player)
+
+    def _position(self, player):
+        p = self.run(["position"], player)
         try:
             return float(p)
         except (TypeError, ValueError):
             return None
+
+    # -- music detection
+    def _is_music(self, p):
+        key = (p["player"], p["artist"], p["title"])
+        if key in self.verdicts:
+            return self.verdicts[key]
+        v = classify(p, load_config())
+        if v is None:
+            self.verdicts[key] = None  # in verifica: per ora non conta
+            threading.Thread(target=self._check_lrclib, args=(key, dict(p)), daemon=True).start()
+        else:
+            self.verdicts[key] = v
+        if len(self.verdicts) > 500:
+            self.verdicts = dict(list(self.verdicts.items())[-200:])
+        return self.verdicts[key]
+
+    def _check_lrclib(self, key, p):
+        try:
+            ok = lrclib_knows(p)
+        except Exception as e:  # noqa: BLE001
+            log("lrclib check error:", e)
+            ok = False
+        log(f"{p['player']}: '{p['artist']} - {p['title']}' → {'musica' if ok else 'non musica'} (LRCLIB)")
+        with self.lock:
+            self.verdicts[key] = ok
+        self._recompute()
+
+    # -- state
+    def update(self, rows, full=False):
+        now = time.time()
+        with self.lock:
+            if full:
+                for gone in set(self.table) - {r["player"] for r in rows}:
+                    self.table.pop(gone, None)
+                    self.playing_since.pop(gone, None)
+            for r in rows:
+                old = self.table.get(r["player"])
+                if r["status"] == "Playing" and (not old or old["status"] != "Playing"
+                                                 or old["title"] != r["title"]):
+                    self.playing_since[r["player"]] = now
+                self.table[r["player"]] = r
+        self._recompute()
+
+    def _pick(self):
+        music = {k: p for k, p in self.table.items() if self._is_music(p)}
+        playing = [k for k, p in music.items() if p["status"] == "Playing"]
+        if playing:
+            return max(playing, key=lambda k: self.playing_since.get(k, 0))
+        if self.active in music and music[self.active]["status"] == "Paused":
+            return self.active
+        paused = [k for k, p in music.items() if p["status"] == "Paused"]
+        return max(paused, key=lambda k: self.playing_since.get(k, 0)) if paused else None
+
+    def _recompute(self):
+        with self.lock:
+            player = self._pick()
+            p = self.table.get(player) if player else None
+            sig = (player, p and p["status"], p and p["trackid"], p and p["title"],
+                   p and p["artist"], p and p["art"], p and p["length"])
+            if sig == self._sig:
+                return
+            self._sig = sig
+            switched = player != self.active
+            self.active = player
+            new_track = bool(p) and (p["title"], p["artist"]) != self.last_track
+            if not p:
+                self.state.update(status="Stopped", title="", artist="", album="", art="",
+                                  length=0, trackid="", player="")
+            else:
+                self.last_track = (p["title"], p["artist"])
+                self.state.update(status=p["status"], trackid=p["trackid"], title=p["title"],
+                                  artist=p["artist"], album=p["album"], art=_art_url(p["art"]),
+                                  length=p["length"], player=player)
+        if p:
+            pos = self._position(player)
+            if pos is not None:
+                with self.lock:
+                    self.state["position"] = pos
+        self._emit_state()
+        self.changed.set()
+        if switched:
+            log(f"player attivo: {player or '-'}")
+        if new_track:
+            with self.lock:
+                st = dict(self.state)
+            self._push_history(st)
+            threading.Thread(target=lyrics_for, args=(st,), daemon=True).start()
+        if switched or new_track:
+            queue_wake.set()
 
     def _emit_state(self):
         with self.lock:
             self.state["ts"] = time.time()
             hub.emit("state", dict(self.state))
 
-    def _on_line(self, line):
-        parts = line.rstrip("\n").split("\t")
-        if len(parts) < 8 or not parts[0]:
-            with self.lock:
-                self.state.update(status="Stopped")
-            self._emit_state()
-            return
-        status, trackid, title, artist, album, art, length, _vol = parts[:8]
-        try:
-            length_s = int(length) / 1e6
-        except ValueError:
-            length_s = 0
-        with self.lock:
-            changed = trackid != self.state["trackid"] or title != self.state["title"]
-            self.state.update(status=status, trackid=trackid, title=title, artist=artist,
-                              album=album, art=art, length=length_s)
-        pos = self._position()
-        if pos is not None:
-            with self.lock:
-                self.state["position"] = pos
-        self._emit_state()
-        if changed and title:
-            with self.lock:
-                st = dict(self.state)
-            self._push_history(st)
-            queue_wake.set()
-            threading.Thread(target=lyrics_for, args=(st,), daemon=True).start()
-
     def follow(self):
+        """Eventi in tempo reale da tutti i player."""
         hub.emit("history", self.history)
         while True:
             try:
                 proc = subprocess.Popen(
-                    ["playerctl", "-p", PLAYER, "metadata", "--follow", "--format", FMT],
+                    ["playerctl", "--all-players", "metadata", "--follow", "--format", FMT],
                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
                 for line in proc.stdout:
-                    self._on_line(line)
+                    row = _parse_line(line)
+                    if row:
+                        self.update([row])
                 proc.wait()
             except FileNotFoundError:
                 log("playerctl non trovato: installa 'playerctl'")
@@ -226,23 +414,30 @@ class Spotify:
                 log("playerctl error:", e)
             time.sleep(2)
 
-    def poll_position(self):
-        """Re-sync position (catches seeks); the page interpolates in between."""
+    def poll(self):
+        """Ogni 2 s: elenco completo dei player (nuovi/chiusi) e posizione (salti nel brano)."""
+        n = 0
         while True:
             time.sleep(1)
+            n += 1
+            if n % 2 == 0:
+                out = self.run(["--all-players", "metadata", "--format", FMT], timeout=5) or ""
+                self.update([r for r in map(_parse_line, out.splitlines()) if r], full=True)
+                continue
             with self.lock:
+                player = self.active
                 playing = self.state["status"] == "Playing"
                 expected = self.state["position"] + (time.time() - self.state["ts"])
             if not playing:
                 continue
-            pos = self._position()
+            pos = self._position(player)
             if pos is not None and abs(pos - expected) > 0.25:
                 with self.lock:
                     self.state["position"] = pos
                 self._emit_state()
 
 
-spotify = Spotify()
+players = Players()
 
 
 # ------------------------------------------------------------------- lyrics --
@@ -284,28 +479,66 @@ def _norm(s):
     return re.sub(r"[^\w]+", "", (s or "").lower())
 
 
+JUNK = re.compile(
+    r"\s*[\(\[][^)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|remaster(ed)?|hd|hq|4k|"
+    r"m/?v|live|explicit|clean|testo)\b[^)\]]*[\)\]]", re.I)
+
+
+def clean_track(st):
+    """(titolo, artista) ripuliti per la ricerca: gestisce i titoli dei browser
+    tipo 'Artista - Titolo (Official Video)' e i canali 'Artista - Topic'."""
+    title, artist = st["title"], st["artist"]
+    artist = re.sub(r"\s*-\s*Topic$|VEVO$", "", artist).strip()
+    title = JUNK.sub("", title).strip()
+    if " - " in title:
+        left, right = (x.strip() for x in title.split(" - ", 1))
+        if not artist or _norm(artist) in _norm(left) or _norm(left) in _norm(artist):
+            artist, title = left, right
+    title = re.sub(r"\s*[\(\[]?\b(feat|ft)\.?\s.*$", "", title, flags=re.I).strip() or title
+    return title, artist.split(",")[0].strip()
+
+
+def lrclib_search(st):
+    """Risultati LRCLIB dello stesso artista e (se nota) della stessa durata."""
+    title, artist = clean_track(st)
+    if not title:
+        return []
+    q = {"track_name": title}
+    if artist:
+        q["artist_name"] = artist
+    found = http_json(f"https://lrclib.net/api/search?{urllib.parse.urlencode(q)}") or []
+    a, length = _norm(artist), st["length"]
+    found = [h for h in found if not a or a in _norm(h.get("artistName"))
+             or _norm(h.get("artistName")) in a]
+    if length:
+        found = [h for h in found if abs((h.get("duration") or 0) - length) < 5]
+        found.sort(key=lambda h: abs((h.get("duration") or 0) - length))
+    return found
+
+
+def lrclib_knows(st):
+    """Per i casi dubbi (es. browser): è musica se LRCLIB conosce il brano con
+    la stessa durata (±3 s). Un video musicale con intro non passa."""
+    if not st["length"]:
+        return False
+    return any(abs((h.get("duration") or 0) - st["length"]) <= 3 for h in lrclib_search(st))
+
+
 def fetch_lyrics(st):
     """Returns {"kind": synced|plain|instrumental|none, "lines": [[t, text], ...]}."""
     artist = st["artist"].split(",")[0].strip()
     length = st["length"]
     hits = []
-    q = urllib.parse.urlencode({"track_name": st["title"], "artist_name": artist,
-                                "album_name": st["album"], "duration": int(round(length))})
-    try:
-        hits.append(http_json(f"https://lrclib.net/api/get?{q}"))
-    except urllib.error.HTTPError as e:
-        if e.code != 404:
-            raise
+    if artist and st["album"] and length:
+        q = urllib.parse.urlencode({"track_name": st["title"], "artist_name": artist,
+                                    "album_name": st["album"], "duration": int(round(length))})
+        try:
+            hits.append(http_json(f"https://lrclib.net/api/get?{q}"))
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 404):
+                raise
     if not (hits and hits[0].get("syncedLyrics")):
-        q = urllib.parse.urlencode({"track_name": st["title"], "artist_name": artist})
-        found = http_json(f"https://lrclib.net/api/search?{q}") or []
-        a = _norm(artist)
-        # stesso artista, durata più vicina possibile al brano in riproduzione
-        found = [h for h in found if not a or a in _norm(h.get("artistName"))] or found
-        if length:
-            found = [h for h in found if abs((h.get("duration") or 0) - length) < 5]
-            found.sort(key=lambda h: abs((h.get("duration") or 0) - length))
-        hits += found
+        hits += lrclib_search(st)
     for h in hits:
         lines = parse_lrc(h.get("syncedLyrics"))
         if lines:
@@ -432,9 +665,14 @@ def queue_loop():
         queue_wake.clear()
         if woke:
             time.sleep(1.5)  # lascia a Spotify il tempo di aggiornare la coda
-        if spotify.state["status"] != "Playing" and not woke:
+        if players.state["status"] != "Playing" and not woke:
             continue
         nxt = None
+        if _base(players.state["player"] or "x") != "spotify":
+            if last is not None:
+                last = None
+                hub.emit("upnext", None)
+            continue
         try:
             token = _access_token()
             if token:
@@ -461,6 +699,14 @@ def queue_loop():
 
 
 # ----------------------------------------------------------------- spectrum --
+# cava legge da una fifo che riempiamo noi con l'audio del solo player attivo
+# (parec --monitor-stream sullo stream di quel processo): suoni di sistema,
+# video e altre app non entrano nel visualizzatore. Se lo stream del player non
+# si trova (es. Flatpak) si ripiega sul monitor di sistema, ma solo mentre la
+# musica è in riproduzione.
+
+RATE, CH = 44100, 2
+SILENCE = b"\0" * int(RATE * 0.05) * CH * 2  # 50 ms
 
 CAVA_CONF = f"""
 [general]
@@ -471,7 +717,10 @@ lower_cutoff_freq = 40
 higher_cutoff_freq = 12000
 
 [input]
-method = {{method}}
+method = fifo
+source = {{fifo}}
+sample_rate = {RATE}
+sample_bits = 16
 
 [output]
 method = raw
@@ -486,16 +735,143 @@ channels = mono
 noise_reduction = 55
 """
 
+RUN_DIR = Path(tempfile.mkdtemp(prefix="sew-"))
+FIFO = RUN_DIR / "audio.fifo"
+
+
+def _bus_pid(instance):
+    """PID del processo che espone org.mpris.MediaPlayer2.<instance>."""
+    try:
+        r = subprocess.run(["busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                            "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s",
+                            f"org.mpris.MediaPlayer2.{instance}"],
+                           capture_output=True, text=True, timeout=2)
+        return int(r.stdout.split()[1]) if r.returncode == 0 else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _ancestors(pid):
+    out = set()
+    for _ in range(64):
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            pid = int(stat.rsplit(")", 1)[1].split()[1])  # ppid
+        except Exception:  # noqa: BLE001
+            break
+        if pid <= 1 or pid in out:
+            break
+        out.add(pid)
+    return out
+
+
+def _comm(pid):
+    try:
+        return Path(f"/proc/{pid}/comm").read_text().strip().lower()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def find_stream(instance):
+    """Indice del sink-input (stream audio) che appartiene al player, o None."""
+    try:
+        r = subprocess.run(["pactl", "-f", "json", "list", "sink-inputs"],
+                           capture_output=True, text=True, timeout=3)
+        inputs = json.loads(r.stdout or "[]")
+    except Exception:  # noqa: BLE001
+        return None
+    pid = _bus_pid(instance)
+    base = _base(instance)
+    names = {base, _comm(pid)} - {""} if pid else {base}
+    best = []
+    for si in inputs:
+        props = si.get("properties", {})
+        score = 0
+        try:
+            spid = int(props.get("application.process.id") or 0)
+        except ValueError:
+            spid = 0
+        if pid and spid and (spid == pid or pid in _ancestors(spid)):
+            score = 2  # stesso processo o un suo figlio (browser, Spotify…)
+        elif names & {str(props.get(k, "")).lower() for k in
+                      ("application.process.binary", "application.name", "application.id")}:
+            score = 1  # stesso programma (es. Flatpak, PID non confrontabili)
+        if score:
+            best.append((score, not si.get("corked"), si["index"]))
+    return max(best)[2] if best else None
+
+
+def audio_router():
+    """Tiene la fifo di cava piena: audio del player attivo, altrimenti silenzio."""
+    import select
+    src, proc, fd = None, None, None
+    last_check = 0
+
+    def stop():
+        nonlocal proc
+        if proc:
+            proc.kill()
+            proc.wait()
+            proc = None
+
+    while True:
+        if fd is None:
+            try:
+                fd = os.open(FIFO, os.O_WRONLY)  # aspetta che cava apra la fifo
+            except OSError:
+                time.sleep(1)
+                continue
+        now = time.time()
+        if players.changed.is_set() or now - last_check > 2:
+            players.changed.clear()
+            last_check = now
+            with players.lock:
+                player = players.active if players.state["status"] == "Playing" else None
+            want = None
+            if player:
+                idx = find_stream(player)
+                if idx is not None:
+                    want = ("stream", idx)
+                elif load_config().get("audio_fallback_system", True):
+                    want = ("system", None)
+            if want != src or (proc and proc.poll() is not None):
+                stop()
+                src = want
+                if src:
+                    target = [f"--monitor-stream={src[1]}"] if src[0] == "stream" else ["-d", "@DEFAULT_MONITOR@"]
+                    try:
+                        proc = subprocess.Popen(
+                            ["parec", *target, "--raw", "--format=s16le", f"--rate={RATE}",
+                             f"--channels={CH}", "--latency-msec=20", "--client-name=music-wallpaper"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                        log(f"audio: {player} → " + (f"stream {src[1]}" if src[0] == "stream" else "monitor di sistema"))
+                    except FileNotFoundError:
+                        log("parec non trovato: installa 'libpulse'")
+                        src = None
+        data = b""
+        if proc:
+            ready, _, _ = select.select([proc.stdout], [], [], 0.05)
+            if ready:
+                data = os.read(proc.stdout.fileno(), 16384)
+                if not data:  # stream chiuso (cambio brano, pausa): ricontrolla
+                    stop()
+                    src = None
+                    players.changed.set()
+        else:
+            time.sleep(0.05)
+        try:
+            os.write(fd, data or SILENCE)
+        except OSError:  # cava riavviato: riapri la fifo
+            os.close(fd)
+            fd = None
+
 
 def run_cava():
-    conf_dir = Path(tempfile.mkdtemp(prefix="sew-cava-"))
-    methods = ["pipewire", "pulse"]
-    attempt = 0
+    if not FIFO.exists():
+        os.mkfifo(FIFO)
+    conf = RUN_DIR / "cava.conf"
+    conf.write_text(CAVA_CONF.replace("{fifo}", str(FIFO)))
     while True:
-        method = methods[attempt % len(methods)]
-        conf = conf_dir / "config"
-        conf.write_text(CAVA_CONF.replace("{method}", method))
-        started = time.time()
         try:
             proc = subprocess.Popen(["cava", "-p", str(conf)], stdout=subprocess.PIPE,
                                     stderr=subprocess.DEVNULL, text=True, bufsize=1)
@@ -519,8 +895,6 @@ def run_cava():
             continue
         except Exception as e:  # noqa: BLE001
             log("cava error:", e)
-        if time.time() - started < 5:
-            attempt += 1  # crashed immediately: try the other input backend
         time.sleep(2)
 
 
@@ -621,6 +995,8 @@ class Handler(BaseHTTPRequestHandler):
                 msg = html.escape(f"Errore: {e}")
             return self._send(200, f"<meta charset=utf-8><p style='font:18px sans-serif'>{msg}</p>".encode(),
                               "text/html; charset=utf-8")
+        if path == "/art":
+            return self._art()
         if path == "/":
             path = "/index.html"
         target = (WEB_DIR / path.lstrip("/")).resolve()
@@ -632,6 +1008,25 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, target.read_bytes(), ctype)
 
     do_HEAD = do_GET
+
+    def _art(self):
+        """Copertine locali dei player (file://). Solo immagini vere, riconosciute
+        dai primi byte, così non si può leggere altro dal disco."""
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        f = Path(qs.get("f", [""])[0])
+        try:
+            if not f.is_absolute() or not f.is_file() or f.stat().st_size > 10_000_000:
+                raise OSError
+            data = f.read_bytes()
+        except OSError:
+            return self._send(404, b"not found")
+        for magic, ctype in ((b"\x89PNG", "image/png"), (b"\xff\xd8\xff", "image/jpeg"),
+                             (b"GIF8", "image/gif"), (b"BM", "image/bmp")):
+            if data.startswith(magic):
+                return self._send(200, data, ctype)
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            return self._send(200, data, "image/webp")
+        self._send(404, b"not found")
 
     def do_POST(self):  # noqa: N802
         # Custom header => browsers must preflight cross-origin requests, which
@@ -645,7 +1040,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/control/([\w-]+)", self.path)
         if not m or m.group(1) not in CONTROLS:
             return self._send(404, b"unknown")
-        threading.Thread(target=Spotify.ctl, args=CONTROLS[m.group(1)], daemon=True).start()
+        threading.Thread(target=players.ctl, args=CONTROLS[m.group(1)], daemon=True).start()
         self._send(204)
 
     def _events(self):
@@ -674,11 +1069,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     load_config()
-    for target in (spotify.follow, spotify.poll_position, run_cava, weather_loop, queue_loop):
+    for target in (players.follow, players.poll, run_cava, audio_router, weather_loop, queue_loop):
         threading.Thread(target=target, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
-    log(f"Spotify Earth helper su http://{HOST}:{PORT}/")
+    log(f"Music wallpaper helper su http://{HOST}:{PORT}/")
     srv.serve_forever()
 
 

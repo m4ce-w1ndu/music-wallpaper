@@ -28,7 +28,7 @@ const S = {
   recvAt: 0,
   lyrics: null,            // {title, artist, lines:[[t,text],...]}
   history: [],
-  upnext: null,            // {title, artist, art} dalla coda di Spotify (Web API)
+  upnext: null,            // {title, artist, art} dalla coda di Spotify (Web API, solo con Spotify)
   spec: new Float32Array(64),
   specTarget: new Float32Array(64),
   lastSpecAt: 0,
@@ -264,9 +264,9 @@ function renderNow() {
   const st = S.state, playing = st.status === "Playing", active = !!st.title && st.status !== "Stopped";
   document.body.classList.toggle("playing", playing);
   document.body.classList.toggle("idle", !playing);
-  $("#now .title").textContent = active ? st.title : "Spotify";
+  $("#now .title").textContent = active ? st.title : "Musica";
   $("#now .artist").textContent = active ? st.artist : "non in riproduzione";
-  $("#now .label").textContent = playing ? "NOW PLAYING" : active ? "IN PAUSA" : "SPOTIFY";
+  $("#now .label").textContent = playing ? "NOW PLAYING" : active ? "IN PAUSA" : "IN ATTESA";
   $("#now .thumb").style.backgroundImage = cssUrl(st.art);
   $("#now .thumb").style.display = st.art ? "" : "none";
   $("#moon .label").style.backgroundImage = cssUrl(st.art);
@@ -437,13 +437,13 @@ if (OPT.demo) demo(); else connect();
 requestAnimationFrame(frame);
 
 // -------------------------------------------------------------------- demo --
-// Anteprima senza Spotify: testo segnaposto + spettro sintetico.
+// Anteprima senza player: testo segnaposto + spettro sintetico.
 function demo() {
   const words = ["I want the world in my hands", "and all I am is a man", "under a sky full of stars",
     "spinning slow in the dark", "we are the light in the night"];
-  S.state = { status: "Playing", title: "Demo Track", artist: "Spotify Earth", art: "", length: 60, position: 0, ts: 0 };
+  S.state = { status: "Playing", title: "Demo Track", artist: "Music Wallpaper", art: "", length: 60, position: 0, ts: 0 };
   S.recvAt = performance.now();
-  S.lyrics = { title: "Demo Track", artist: "Spotify Earth", kind: "synced", lines: words.map((w, i) => [1 + i * 4, w]) };
+  S.lyrics = { title: "Demo Track", artist: "Music Wallpaper", kind: "synced", lines: words.map((w, i) => [1 + i * 4, w]) };
   S.history = [["Candy Paint", "Post Malone"], ["E85", "Don Toliver"], ["Starboy", "The Weeknd"], ["Midnight City", "M83"]]
     .map(([title, artist]) => ({ title, artist, art: "" }));
   S.upnext = { title: "Blinding Lights", artist: "The Weeknd", art: "" };

@@ -4,8 +4,8 @@ set -euo pipefail
 D="$(cd "$(dirname "$0")" && pwd)"
 ID=org.luca.spotifyearth
 
-for p in cava playerctl; do
-  command -v "$p" >/dev/null || { echo "Manca '$p': sudo pacman -S cava playerctl"; exit 1; }
+for p in cava playerctl pactl parec busctl; do
+  command -v "$p" >/dev/null || { echo "Manca '$p': sudo pacman -S cava playerctl libpulse"; exit 1; }
 done
 
 if kpackagetool6 -t Plasma/Wallpaper -l | grep -qx "$ID"; then
@@ -26,4 +26,4 @@ if [[ "${1:-}" == "--apply" ]]; then
   qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
     for (const d of desktops()) { d.wallpaperPlugin = '$ID'; }"
 fi
-echo "Fatto. Impostazioni sfondo → tipo 'Spotify Vinyl' (oppure: ./install.sh --apply)"
+echo "Fatto. Impostazioni sfondo → tipo 'Music Vinyl' (oppure: ./install.sh --apply)"

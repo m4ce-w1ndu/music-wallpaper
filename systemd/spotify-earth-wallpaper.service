@@ -1,5 +1,5 @@
 [Unit]
-Description=Spotify Earth wallpaper helper
+Description=Music wallpaper helper
 After=graphical-session.target pipewire.service
 PartOf=graphical-session.target
 StartLimitIntervalSec=0

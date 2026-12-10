@@ -1,16 +1,19 @@
-# Music Wallpaper — sfondo animato per KDE Plasma 6 collegato a Spotify
+# Music Wallpaper — sfondo animato per KDE Plasma 6 che segue la tua musica
 
-Sfondo animato per **KDE Plasma 6** (Wayland/X11) che reagisce alla musica in riproduzione su Spotify:
-cielo stellato in WebGL, visualizzatore audio circolare con la copertina al centro, testi sincronizzati
+Sfondo animato per **KDE Plasma 6** (Wayland/X11) che reagisce alla musica in riproduzione su **qualsiasi player MPRIS** (Spotify, Strawberry, Elisa,
+mpv, YouTube Music o Spotify nel browser…). Si attiva solo con la musica: i video vengono ignorati.
+Mostra
+un cielo stellato in WebGL, visualizzatore audio circolare con la copertina al centro, testi sincronizzati
 parola per parola, vinile che gira con la copertina come etichetta, comandi di riproduzione, ora e meteo.
 
-> Il plugin si chiama **"Spotify Vinyl"** nelle impostazioni dello sfondo di Plasma.
+> Il plugin si chiama **"Music Vinyl"** nelle impostazioni dello sfondo di Plasma.
 
 ---
 
 ## Indice
 
 - [Funzionalità](#funzionalità)
+- [Player supportati e filtro "solo musica"](#player-supportati-e-filtro-solo-musica)
 - [Architettura](#architettura)
 - [Requisiti](#requisiti)
 - [Installazione](#installazione)
@@ -29,17 +32,51 @@ parola per parola, vinile che gira con la copertina come etichetta, comandi di r
 | Area | Cosa mostra |
 |---|---|
 | **Sfondo** | ~3500 stelle (three.js/WebGL) che ruotano lentamente e pulsano con i bassi, stelle cadenti, fumo animato |
-| **Centro** | Visualizzatore circolare a 128 barre speculari (64 bande da `cava`) con la copertina in un cerchio luminoso che pulsa e gira |
-| **Sinistra** | Testi sincronizzati (da lrclib.net) che compaiono parola per parola in maiuscolo; le parole corte sono più piccole |
-| **Basso a sinistra** | Vinile con solchi e copertina come etichetta, arco di avanzamento, pulsanti precedente / play-pausa / successivo, "Now playing", prossimo brano e ultimi brani ascoltati |
+| **Centro** | Visualizzatore circolare a 128 barre speculari (64 bande da `cava`, solo audio del player attivo) con la copertina in un cerchio luminoso che pulsa e gira |
+| **Sinistra** | Testi sincronizzati da [LRCLIB](https://lrclib.net) per qualsiasi player che compaiono parola per parola in maiuscolo; le parole corte sono più piccole |
+| **Basso a sinistra** | Vinile con solchi e copertina come etichetta, arco di avanzamento, pulsanti precedente / play-pausa / successivo, "Now playing", prossimo brano (solo Spotify) e ultimi brani ascoltati |
 | **Alto a destra** | Ora, data e meteo (open-meteo.com) |
 | **Extra** | Personaggio in pixel art che fuma e muove la testa a tempo (disattivabile) |
+
+## Player supportati e filtro "solo musica"
+
+L'helper segue **tutti** i player MPRIS e mostra quello musicale che ha iniziato a suonare per ultimo
+(se è in pausa, resta quello finché un altro non parte). Per decidere se un player sta riproducendo
+musica applica queste regole, in ordine:
+
+1. `ignore_players` → ignorato (di default `kdeconnect`, che rispecchia il telefono).
+2. `players` non vuoto → si usano **solo** quei player.
+3. Lettori musicali noti (Spotify, Strawberry, Elisa, Rhythmbox, Lollypop, Audacious, DeaDBeeF, Amarok,
+   Cantata, Quod Libet, Tauon, Cider, mpd, cmus, ncspot… o quelli in `music_players`) → musica.
+4. URL del file o della pagina: estensione audio (`.flac`, `.mp3`…) → musica, video (`.mkv`, `.mp4`…) → no;
+   `music.youtube.com`, SoundCloud, Bandcamp, Spotify web, Deezer, Tidal… → musica; YouTube, Twitch,
+   Netflix, Vimeo… → no.
+5. Più di 20 minuti → no.
+6. Titolo con artista **e** album (file taggati, YouTube Music, Spotify web…) → musica.
+7. Casi dubbi (es. un browser senza album): è musica solo se **LRCLIB** conosce quel brano con la stessa
+   durata (±3 s). Un video musicale con intro o un vlog non passa.
+
+Con `"music_detection": "all"` il filtro viene disattivato.
+
+### Audio del visualizzatore
+
+Il visualizzatore non ascolta tutto l'audio di sistema: l'helper trova lo stream PipeWire/PulseAudio del
+player attivo (PID del servizio MPRIS confrontato con quello dello stream, oppure nome del programma) e
+lo cattura da solo con `parec --monitor-stream`, passandolo a `cava` tramite una fifo. Suoni di sistema,
+video e altre app restano fuori. Se lo stream non si trova (es. alcuni Flatpak) usa il monitor di sistema,
+ma solo mentre la musica suona (disattivabile con `"audio_fallback_system": false`).
+
+### Testi
+
+I testi arrivano da LRCLIB per qualsiasi player. Prima dei titoli presi dai browser si ripuliscono:
+`Artista - Titolo (Official Video)`, i canali `Artista - Topic` / `…VEVO` e i `feat.`. Se ci sono solo
+testi non sincronizzati, le righe vengono distribuite lungo il brano. I risultati sono salvati in cache.
 
 ## Architettura
 
 ```
-Spotify ──MPRIS──► playerctl ─┐
-PipeWire audio ──► cava ──────┤
+player MPRIS ─────► playerctl ─┐
+stream del player ► parec ► cava ┤
 lrclib.net (testi) ───────────┼─► helper/server.py ──HTTP + SSE──► pagina web
 open-meteo.com (meteo) ───────┤   127.0.0.1:8765                  (helper/web/)
 Spotify Web API (coda) ───────┘                                      ▲
@@ -51,8 +88,9 @@ Spotify Web API (coda) ───────┘                                 
   - `GET /events`: stream Server-Sent Events con `state`, `lyrics`, `history`, `weather`, `spectrum` (~60 fps);
   - `POST /control/{play-pause,next,previous,vol-up,vol-down}`: richiede l'header `X-SEW: 1`
     (protezione CSRF: altri siti non possono comandare il player);
-  - legge Spotify con `playerctl --follow` e risincronizza la posizione ogni 2 s;
-  - avvia `cava` in modalità raw (PipeWire, con PulseAudio come ripiego);
+  - segue tutti i player con `playerctl --all-players --follow` e filtra la musica (vedi sopra);
+  - cattura l'audio del solo player attivo con `parec --monitor-stream` e lo passa a `cava` tramite una fifo;
+  - serve le copertine locali (`file://`) su `/art`, accettando solo file che siano davvero immagini;
   - testi da lrclib.net con cache su disco; cronologia brani persistente;
   - opzionale: OAuth PKCE verso la Spotify Web API per mostrare il prossimo brano in coda.
 - **`package/`** — plugin di sfondo Plasma (`org.luca.spotifyearth`): una `WebEngineView` a schermo intero
@@ -66,13 +104,14 @@ Spotify Web API (coda) ───────┘                                 
 
 - KDE Plasma 6 con Qt WebEngine (`qt6-webengine`)
 - Python 3
-- [`playerctl`](https://github.com/altdesktop/playerctl) e [`cava`](https://github.com/karlstav/cava)
-- App desktop di Spotify (o qualsiasi player MPRIS, vedi `SEW_PLAYER`)
+- [`playerctl`](https://github.com/altdesktop/playerctl), [`cava`](https://github.com/karlstav/cava)
+- `pactl` / `parec` (pacchetto `libpulse`, funziona anche con PipeWire tramite `pipewire-pulse`)
+- Un qualsiasi player con supporto MPRIS
 
 Su Arch / CachyOS:
 
 ```bash
-sudo pacman -S playerctl cava qt6-webengine
+sudo pacman -S playerctl cava libpulse qt6-webengine
 ```
 
 ## Installazione
@@ -84,7 +123,7 @@ cd music-wallpaper
 ./install.sh --apply    # ...e lo imposta come sfondo su tutti i desktop
 ```
 
-In alternativa: *Impostazioni sfondo → Tipo di sfondo → "Spotify Vinyl"*.
+In alternativa: *Impostazioni sfondo → Tipo di sfondo → "Music Vinyl"*.
 
 > Il servizio esegue `helper/server.py` direttamente dalla cartella clonata: non spostarla dopo
 > l'installazione (o rilancia `./install.sh`).
@@ -100,18 +139,34 @@ Al primo avvio viene creato `~/.config/spotify-earth-wallpaper/config.json`:
   "longitude": null,
   "temperature_unit": "celsius",
   "language": "it",
+  "ignore_players": ["kdeconnect"],
+  "players": [],
+  "music_players": [],
+  "music_detection": "auto",
+  "audio_fallback_system": true,
   "spotify_client_id": ""
 }
 ```
+
+| Chiave | Effetto |
+|---|---|
+| `ignore_players` | Player da ignorare (nome MPRIS o prefisso, es. `"firefox"`, `"vlc"`) |
+| `players` | Se non vuoto, usa solo questi player |
+| `music_players` | Player extra da considerare sempre musicali |
+| `music_detection` | `"auto"` = solo musica, `"all"` = qualsiasi contenuto |
+| `audio_fallback_system` | Usa l'audio di sistema se lo stream del player non si trova |
+
+I nomi dei player attivi si vedono con `playerctl -l`. Dopo una modifica, riavvia il servizio.
 
 ### Meteo
 
 Imposta `"city"` (oppure `latitude`/`longitude`). Si aggiorna ogni 15 minuti; per vederlo subito
 riavvia il servizio. Con città vuota il meteo è disattivato.
 
-### Prossimo brano (Spotify Web API, opzionale)
+### Prossimo brano (solo Spotify, opzionale)
 
-MPRIS non espone la coda, quindi serve un'app Spotify gratuita:
+MPRIS non espone la coda, quindi per Spotify serve un'app gratuita sulla Web API (con gli altri player
+si vede solo la cronologia):
 
 1. Su <https://developer.spotify.com/dashboard> → *Create app*, Redirect URI
    `http://127.0.0.1:8765/callback`, API: *Web API*.
@@ -125,7 +180,6 @@ Il token viene salvato in `~/.cache/spotify-earth-wallpaper/spotify-token.json`.
 | Variabile | Default | Effetto |
 |---|---|---|
 | `SEW_PORT` | `8765` | Porta dell'helper (aggiorna anche `pageUrl` in `main.qml`) |
-| `SEW_PLAYER` | `spotify` | Nome del player MPRIS passato a `playerctl -p` |
 
 ## Opzioni via URL
 
@@ -189,8 +243,10 @@ File creati fuori dal progetto:
 
 - I clic sui pulsanti passano tramite aree invisibili sopra il desktop: se un widget o un'icona
   si trova nello stesso punto, può intercettarli.
-- Lo spettro audio dipende da `cava` e cattura l'uscita audio di sistema, non solo Spotify.
-- La coda dei brani richiede la Spotify Web API (vedi sopra); senza, viene mostrata solo la cronologia.
+- Se un browser riproduce musica e un video in due schede, l'audio può finire nello stesso processo:
+  viene catturato lo stream attivo del browser, che può includere entrambi.
+- Per i casi dubbi serve la rete (verifica su LRCLIB): finché non arriva la risposta il brano non viene mostrato.
+- La coda dei brani esiste solo con Spotify e la Web API (vedi sopra); negli altri casi si vede la cronologia.
 
 ## Disinstallazione
 
@@ -211,4 +267,4 @@ Poi scegli un altro sfondo dalle impostazioni di Plasma.
   [Inter](https://rsms.me/inter/) — SIL Open Font License 1.1.
 - Testi: [lrclib.net](https://lrclib.net) · Meteo: [Open-Meteo](https://open-meteo.com).
 
-Progetto non affiliato a Spotify.
+Progetto non affiliato a Spotify né ad altri servizi citati.
