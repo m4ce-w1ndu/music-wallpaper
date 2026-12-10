@@ -210,12 +210,16 @@ systemctl --user restart plasma-plasmashell        # ricarica lo sfondo
 - **Grafica (`helper/web/`)**: non serve reinstallare, basta ricaricare lo sfondo.
 - **Plugin (`package/`)**: rilancia `./install.sh` e riavvia plasmashell.
 - **Anteprima nel browser**: <http://127.0.0.1:8765/?demo=1>
+- **Zip locale**: `./make-zip.sh` crea `../music-wallpaper-releases/music-wallpaper-v<VERSION>.zip`
+  (stesso contenuto delle release); `./make-zip.sh --bump` incrementa prima la versione.
 
 ## Struttura del progetto
 
 ```
 music-wallpaper/
 ├── install.sh                         # installa/aggiorna (--apply lo imposta come sfondo)
+├── make-zip.sh                        # zip locale della versione corrente
+├── VERSION                            # versione del progetto
 ├── package/                           # plugin di sfondo Plasma
 │   ├── metadata.json
 │   └── contents/ui/main.qml
