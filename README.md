@@ -31,12 +31,11 @@ parola per parola, vinile che gira con la copertina come etichetta, comandi di r
 
 | Area | Cosa mostra |
 |---|---|
-| **Sfondo** | ~3500 stelle (three.js/WebGL) che ruotano lentamente e pulsano con i bassi, stelle cadenti, fumo animato |
+| **Sfondo** | ~3500 stelle (three.js/WebGL) che ruotano lentamente e pulsano con i bassi, stelle cadenti, nebbia che pulsa a tempo e si illumina con lampi colorati come in un temporale |
 | **Centro** | Visualizzatore circolare a 128 barre speculari (64 bande da `cava`, solo audio del player attivo) con la copertina in un cerchio luminoso che pulsa e gira |
 | **Sinistra** | Testi sincronizzati da [LRCLIB](https://lrclib.net) per qualsiasi player che compaiono parola per parola in maiuscolo; le parole corte sono più piccole |
 | **Basso a sinistra** | Vinile con solchi e copertina come etichetta, arco di avanzamento, pulsanti precedente / play-pausa / successivo, "Now playing", prossimo brano (solo Spotify) e ultimi brani ascoltati |
 | **Alto a destra** | Ora, data e meteo (open-meteo.com) |
-| **Extra** | Personaggio in pixel art che fuma e muove la testa a tempo (disattivabile) |
 
 ## Player supportati e filtro "solo musica"
 
@@ -191,8 +190,7 @@ Modifica `pageUrl` in `package/contents/ui/main.qml` e rilancia `./install.sh`.
 | `bottom=48` | Spazio riservato al pannello KDE, in px | `56` |
 | `spin=0` | Velocità di rotazione delle stelle (0 = ferme) | `1` |
 | `meteors=0` | Frequenza delle stelle cadenti (0 = spente) | `1` |
-| `smoke=0` / `smoke=2` | Intensità del fumo (0 = spento) | `1` |
-| `buddy=0` / `buddy=random` | Personaggio pixel art: spento / solo ogni tanto | sempre |
+| `smoke=0` / `smoke=2` | Intensità della nebbia (0 = spenta) | `1` |
 | `lead=0.35` | Anticipo dei testi in secondi (negativo = ritardo) | `0.35` |
 | `demo` | Dati finti, senza Spotify | spento |
 
@@ -224,8 +222,8 @@ music-wallpaper/
         ├── index.html
         ├── style.css                  # layout, vinile, testi, colori
         ├── app.js                     # stelle, visualizzatore, testi, lista, meteo, demo
-        ├── buddy.js                   # personaggio pixel art
-        ├── smoke.js                   # fumo animato
+        ├── beat.js                    # rilevamento dei battiti e del BPM
+        ├── smoke.js                   # nebbia e lampi
         ├── lib/three.module.min.js    # three.js r160
         └── fonts/                     # Archivo Black, Inter
 ```

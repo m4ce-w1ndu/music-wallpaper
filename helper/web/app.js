@@ -1,5 +1,5 @@
 import * as THREE from "./lib/three.module.min.js";
-import { createBuddy } from "./buddy.js";
+import { createBeat } from "./beat.js";
 import { createSmoke } from "./smoke.js";
 
 // ------------------------------------------------------------------ options --
@@ -8,7 +8,6 @@ const Q = new URLSearchParams(location.search);
 const OPT = {
   fps: parseInt(Q.get("fps") ?? "60", 10),       // limite frame al secondo
   spin: parseFloat(Q.get("spin") ?? "1"),        // velocità rotazione stelle
-  buddy: Q.get("buddy") ?? "always",             // omino pixel art (0 = spento, random = ogni tanto)
   meteors: parseFloat(Q.get("meteors") ?? "1"),  // frequenza stelle cadenti (0 = spente)
   bottom: Q.get("bottom"),                       // spazio per il pannello KDE (px)
   demo: Q.has("demo"),                           // dati finti per l'anteprima
@@ -414,18 +413,15 @@ function frame(t) {
   renderer.render(scene, camera);
   drawViz(t);
   drawMeteors(t, dt);
-  buddy.frame(t);
+  beatFx.update(t);
   smokeFx.frame(t);
   updateLyrics();
   updateProgress();
 }
 
-const buddy = createBuddy(document.body, {
-  getBass: () => bass, isPlaying: () => S.state.status === "Playing", mode: OPT.buddy,
-  scene: Q.get("scene") ?? "tray" });   // ?scene=person = rimette il personaggio
-
+const beatFx = createBeat(() => bass, () => S.state.status === "Playing");
 const smokeFx = createSmoke($("#smoke"), {
-  getEmber: () => buddy.ember(), beat: buddy.beat,
+  beat: beatFx, getBass: () => bass,
   isPlaying: () => S.state.status === "Playing", amount: parseFloat(Q.get("smoke") ?? "1") });
 
 resize();
