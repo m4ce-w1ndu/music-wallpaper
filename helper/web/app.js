@@ -6,7 +6,7 @@ import { createSmoke } from "./smoke.js";
 // Override via URL query, e.g. http://127.0.0.1:8765/?sat=0.6&fps=30&bottom=48
 const Q = new URLSearchParams(location.search);
 const OPT = {
-  fps: parseInt(Q.get("fps") ?? "60", 10),       // limite frame al secondo
+  fps: parseInt(Q.get("fps") ?? "30", 10),       // limite frame al secondo (in pausa: la metà)
   spin: parseFloat(Q.get("spin") ?? "1"),        // velocità rotazione stelle
   meteors: parseFloat(Q.get("meteors") ?? "1"),  // frequenza stelle cadenti (0 = spente)
   bottom: Q.get("bottom"),                       // spazio per il pannello KDE (px)
@@ -79,6 +79,7 @@ window.addEventListener("resize", resize);
 // ------------------------------------------------------------ stelle cadenti --
 const mc = $("#meteors"), mctx = mc.getContext("2d");
 const meteors = [];
+let meteorsDirty = false;
 let nextMeteor = performance.now() + 4000;
 function sizeMeteors() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -104,7 +105,9 @@ function drawMeteors(t, dt) {
     if (Math.random() < 0.15) setTimeout(spawnMeteor, 250 + Math.random() * 500); // ogni tanto in coppia
     nextMeteor = t + (5000 + Math.random() * 14000) / OPT.meteors;
   }
+  if (!meteors.length && !meteorsDirty) return;
   mctx.clearRect(0, 0, innerWidth, innerHeight);
+  meteorsDirty = meteors.length > 0;
   for (let i = meteors.length - 1; i >= 0; i--) {
     const m = meteors[i];
     m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt;
@@ -140,12 +143,15 @@ function sizeViz() {
 }
 
 let bass = 0;
-function drawViz(t) {
+let lastPulse = "";
+function drawViz(t, dt) {
   const sp = S.spec, tg = S.specTarget, n = sp.length;
   const stale = performance.now() - S.lastSpecAt > 400;
+  const f = dt * 60;                                   // stessa morbidezza a qualunque fps
+  const up = 1 - Math.pow(0.4, f), down = Math.pow(0.88, f);
   for (let i = 0; i < n; i++) {
     const target = stale ? 0 : tg[i];
-    sp[i] = target > sp[i] ? sp[i] + (target - sp[i]) * 0.6 : sp[i] * 0.88 + target * 0.12;
+    sp[i] = target > sp[i] ? sp[i] + (target - sp[i]) * up : sp[i] * down + target * (1 - down);
   }
   bass = (sp[0] + sp[1] + sp[2] + sp[3]) / 4;
 
@@ -154,10 +160,6 @@ function drawViz(t) {
   vctx.save();
   vctx.translate(c, c);
   vctx.lineCap = "round";
-  vctx.lineWidth = 2.6;
-  vctx.strokeStyle = "rgba(240,246,255,0.92)";
-  vctx.shadowColor = "rgba(200,225,255,0.9)";
-  vctx.shadowBlur = 10;
   vctx.beginPath();
   const total = n * 2;
   for (let k = 0; k < total; k++) {
@@ -171,10 +173,14 @@ function drawViz(t) {
     vctx.moveTo(ca * r0, sa * r0);
     vctx.lineTo(ca * (r0 + len), sa * (r0 + len));
   }
-  vctx.stroke();
+  // alone finto (due tratti larghi e trasparenti) al posto di shadowBlur, molto più leggero
+  vctx.strokeStyle = "rgba(200,225,255,0.10)"; vctx.lineWidth = 9; vctx.stroke();
+  vctx.strokeStyle = "rgba(210,230,255,0.22)"; vctx.lineWidth = 5; vctx.stroke();
+  vctx.strokeStyle = "rgba(240,246,255,0.95)"; vctx.lineWidth = 2.4; vctx.stroke();
   vctx.restore();
 
-  document.documentElement.style.setProperty("--pulse", (1 + bass * 0.06).toFixed(4));
+  const pulse = (1 + bass * 0.06).toFixed(3);
+  if (pulse !== lastPulse) { lastPulse = pulse; document.documentElement.style.setProperty("--pulse", pulse); }
 }
 
 // -------------------------------------------------------------------- lyrics --
@@ -399,20 +405,20 @@ let last = 0, lastFrame = 0;
 const minFrame = 1000 / Math.max(OPT.fps, 1) - 1;
 function frame(t) {
   requestAnimationFrame(frame);
-  if (document.hidden || t - lastFrame < minFrame) return;
-  const dt = Math.min((t - (last || t)) / 1000, 0.1);
+  const paused = S.state.status !== "Playing";
+  if (document.hidden || t - lastFrame < (paused ? minFrame * 2 : minFrame)) return;
+  const dt = Math.min((t - (last || t)) / 1000, 0.2);
   last = lastFrame = t;
 
   stars.rotation.y += dt * 0.006 * OPT.spin;
   stars.rotation.x += dt * 0.002 * OPT.spin;
-  starMat.size += (0.16 * (1 + Math.min(bass, 1) * 0.6) - starMat.size) * 0.2;
+  starMat.size += (0.16 * (1 + Math.min(bass, 1) * 0.6) - starMat.size) * Math.min(dt * 12, 1);
   camera.position.x = Math.sin(t * 0.00004) * 0.06;
   camera.position.y = Math.cos(t * 0.00003) * 0.03;
   camera.lookAt(0, 0, 0);
-
   renderer.render(scene, camera);
-  drawViz(t);
-  drawMeteors(t, dt);
+
+  drawViz(t, dt);
   beatFx.update(t);
   smokeFx.frame(t);
   updateLyrics();
@@ -431,6 +437,17 @@ tickClock();
 setInterval(tickClock, 1000);
 if (OPT.demo) demo(); else connect();
 requestAnimationFrame(frame);
+
+// Stelle cadenti: ciclo separato a piena frequenza (60 fps), sono veloci e a
+// 30 fps scatterebbero. Quando non ce ne sono non disegna niente.
+let lastMeteorT = 0;
+function meteorFrame(t) {
+  requestAnimationFrame(meteorFrame);
+  const dt = Math.min((t - (lastMeteorT || t)) / 1000, 0.1);
+  lastMeteorT = t;
+  if (!document.hidden) drawMeteors(t, dt);
+}
+requestAnimationFrame(meteorFrame);
 
 // -------------------------------------------------------------------- demo --
 // Anteprima senza player: testo segnaposto + spettro sintetico.

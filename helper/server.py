@@ -711,7 +711,7 @@ SILENCE = b"\0" * int(RATE * 0.05) * CH * 2  # 50 ms
 CAVA_CONF = f"""
 [general]
 bars = {BARS}
-framerate = 60
+framerate = 30
 autosens = 1
 lower_cutoff_freq = 40
 higher_cutoff_freq = 12000

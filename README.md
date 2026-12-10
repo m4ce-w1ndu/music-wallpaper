@@ -84,7 +84,7 @@ Spotify Web API (coda) ───────┘                                 
 
 - **`helper/server.py`** — servizio utente systemd scritto con la sola libreria standard Python:
   - serve la pagina su `http://127.0.0.1:8765/` (solo localhost);
-  - `GET /events`: stream Server-Sent Events con `state`, `lyrics`, `history`, `weather`, `spectrum` (~60 fps);
+  - `GET /events`: stream Server-Sent Events con `state`, `lyrics`, `history`, `weather`, `spectrum` (~30 fps);
   - `POST /control/{play-pause,next,previous,vol-up,vol-down}`: richiede l'header `X-SEW: 1`
     (protezione CSRF: altri siti non possono comandare il player);
   - segue tutti i player con `playerctl --all-players --follow` e filtra la musica (vedi sopra);
@@ -186,7 +186,7 @@ Modifica `pageUrl` in `package/contents/ui/main.qml` e rilancia `./install.sh`.
 
 | Parametro | Effetto | Default |
 |---|---|---|
-| `fps=30` | Limita i frame al secondo (meno GPU) | `60` |
+| `fps=60` | Frame al secondo (più fluido, più GPU); in pausa si dimezzano. Le stelle cadenti vanno sempre a 60 | `30` |
 | `bottom=48` | Spazio riservato al pannello KDE, in px | `56` |
 | `spin=0` | Velocità di rotazione delle stelle (0 = ferme) | `1` |
 | `meteors=0` | Frequenza delle stelle cadenti (0 = spente) | `1` |
