@@ -166,8 +166,8 @@ export function createSmoke(canvas, { beat, getBass = () => 0, isPlaying, amount
         }
         a *= 1 + 2.5 * gain;
         const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-        gr.addColorStop(0, `rgba(205,212,225,${Math.min(a, 1).toFixed(4)})`);
-        gr.addColorStop(1, "rgba(205,212,225,0)");
+        gr.addColorStop(0, `rgba(212,214,218,${Math.min(a, 1).toFixed(4)})`);
+        gr.addColorStop(1, "rgba(212,214,218,0)");
         ctx.fillStyle = gr;
         ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
       }
