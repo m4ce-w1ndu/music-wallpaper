@@ -36,6 +36,13 @@ html, body {
 #earth { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #meteors { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #smoke { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: blur(5px); }
+/* Dithering: grana finissima che rompe le "fasce" delle sfumature scure (lo
+   schermo ha solo 256 livelli). In modalità overlay il nero resta nero: la grana
+   agisce solo dove c'è nebbia, in proporzione alla sua luminosità. */
+#dither {
+  position: fixed; inset: 0; pointer-events: none;
+  mix-blend-mode: overlay; image-rendering: pixelated;
+}
 
 /* ---------------------------------------------------------------- clock -- */
 #clock {

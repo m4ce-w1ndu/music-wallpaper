@@ -13,8 +13,29 @@ const RES = 2;                 // ...disegnate a risoluzione doppia (1/2 dello s
 const GAIN = 4;
 const COLORS = [[200, 215, 255], [200, 215, 255], [185, 160, 255], [255, 185, 140]];
 
+// Tessera di rumore 256x256 (grigio 50% ± poco) usata come dithering: generata
+// una volta sola, poi è un livello statico che non costa niente per frame.
+function makeDither() {
+  const el = document.getElementById("dither");
+  if (!el) return;
+  const N = 256, c = document.createElement("canvas");
+  c.width = c.height = N;
+  const g = c.getContext("2d"), img = g.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) {
+    // rumore triangolare (somma di due uniformi): grana più uniforme e meno "sale e pepe"
+    const v = 128 + Math.round((Math.random() + Math.random() - 1) * 40);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const dpr = devicePixelRatio || 1;
+  el.style.backgroundImage = `url(${c.toDataURL()})`;
+  el.style.backgroundSize = `${N / dpr}px ${N / dpr}px`;   // 1 pixel di rumore = 1 pixel dello schermo
+}
+
 export function createSmoke(canvas, { beat, getBass = () => 0, isPlaying, amount = 1 }) {
   if (!(amount > 0)) { canvas.remove(); return { frame() {} }; }
+  makeDither();
   const ctx = canvas.getContext("2d");
   let w = 0, h = 0;
   const parts = [];
