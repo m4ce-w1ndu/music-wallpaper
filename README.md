@@ -122,6 +122,11 @@ cd music-wallpaper
 ./install.sh --apply    # ...e lo imposta come sfondo su tutti i desktop
 ```
 
+Senza git: scarica `music-wallpaper-vX.Y.N.zip` dall'ultima
+[release](https://github.com/m4ce-w1ndu/music-wallpaper/releases/latest), estrailo dove vuoi
+tenerlo e lancia `./install.sh` dalla cartella `music-wallpaper/`. Una release nuova viene
+pubblicata automaticamente a ogni modifica su `main`.
+
 In alternativa: *Impostazioni sfondo → Tipo di sfondo → "Music Vinyl"*.
 
 > Il servizio esegue `helper/server.py` direttamente dalla cartella clonata: non spostarla dopo
