@@ -122,7 +122,7 @@ cd music-wallpaper
 ./install.sh --apply    # ...e lo imposta come sfondo su tutti i desktop
 ```
 
-Senza git: scarica `music-wallpaper-vX.Y.N.zip` dall'ultima
+Senza git: scarica `music-wallpaper-vX.Y.N.zip` (versione da `VERSION` + numero progressivo) dall'ultima
 [release](https://github.com/m4ce-w1ndu/music-wallpaper/releases/latest), estrailo dove vuoi
 tenerlo e lancia `./install.sh` dalla cartella `music-wallpaper/`. Una release nuova viene
 pubblicata automaticamente a ogni modifica su `main`.

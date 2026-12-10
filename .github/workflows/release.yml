@@ -25,7 +25,7 @@ jobs:
       - name: Compute version
         id: version
         run: |
-          base=$(jq -r '.KPlugin.Version' package/metadata.json)
+          base=$(tr -d '[:space:]' < VERSION)
           tag="v${base}.${GITHUB_RUN_NUMBER}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "zip=music-wallpaper-$tag.zip" >> "$GITHUB_OUTPUT"

@@ -5,7 +5,7 @@
     "Description": "Visualizzatore, testi sincronizzati, vinile con copertina e controlli per qualsiasi player musicale",
     "Icon": "preferences-desktop-wallpaper",
     "License": "GPL-2.0+",
-    "Version": "1.0",
+    "Version": "1.1",
     "Authors": [{ "Name": "Luca" }]
   },
   "KPackageStructure": "Plasma/Wallpaper",
