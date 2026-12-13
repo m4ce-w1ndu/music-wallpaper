@@ -395,8 +395,16 @@ function renderWeather(w) {
 }
 
 // ------------------------------------------------------------------ events --
+// Quando lo sfondo è coperto il QML congela la pagina: chiudiamo prima la
+// connessione, altrimenti al ritorno ci sarebbero minuti di eventi arretrati
+// (soprattutto lo spettro a 30/s) da smaltire prima di vedere qualcosa.
+let es = null;
+window.sewPause = (on) => {
+  if (on) { if (es) { es.close(); es = null; } }
+  else if (!es) connect();
+};
 function connect() {
-  const es = new EventSource("/events");
+  es = new EventSource("/events");
   es.addEventListener("version", (e) => {
     const v = JSON.parse(e.data);
     if (S.version && S.version !== v) location.reload();   // file della pagina aggiornati

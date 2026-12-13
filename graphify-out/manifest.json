@@ -1,0 +1,74 @@
+{
+  ".github/workflows/release.yml": {
+    "mtime": 1796869520.35052,
+    "seen": 1796923171.868504,
+    "ast_hash": "e612c5c878ee9fe8908e801012122210",
+    "semantic_hash": "e612c5c878ee9fe8908e801012122210"
+  },
+  "helper/server.py": {
+    "mtime": 1796869407.0916789,
+    "seen": 1796923171.8685098,
+    "ast_hash": "bdce7959dcab93dea06420a8121a7f9e",
+    "semantic_hash": "bdce7959dcab93dea06420a8121a7f9e"
+  },
+  "helper/web/app.js": {
+    "mtime": 1796869866.5428834,
+    "seen": 1796923171.8685212,
+    "ast_hash": "38c04a2421683c8cefb7c91121fc376d",
+    "semantic_hash": "38c04a2421683c8cefb7c91121fc376d"
+  },
+  "helper/web/beat.js": {
+    "mtime": 1796869377.7160275,
+    "seen": 1796923171.8685236,
+    "ast_hash": "77407bc1e3f0ae8f6320515d7ba21fea",
+    "semantic_hash": "77407bc1e3f0ae8f6320515d7ba21fea"
+  },
+  "helper/web/lib/three.module.min.js": {
+    "mtime": 1796863022.0,
+    "seen": 1796923171.8685253,
+    "ast_hash": "4d8e72afd9639e074547992bce6a3de3",
+    "semantic_hash": "4d8e72afd9639e074547992bce6a3de3"
+  },
+  "helper/web/smoke.js": {
+    "mtime": 1796869866.5459054,
+    "seen": 1796923171.8685267,
+    "ast_hash": "224645bd0a7c701e485a763fb374c6be",
+    "semantic_hash": "224645bd0a7c701e485a763fb374c6be"
+  },
+  "helper/web/style.css": {
+    "mtime": 1796869866.5460718,
+    "seen": 1796923171.8685281,
+    "ast_hash": "7e1762007044a5ead4a366fe2bac0c46",
+    "semantic_hash": "7e1762007044a5ead4a366fe2bac0c46"
+  },
+  "install.sh": {
+    "mtime": 1796869251.7611823,
+    "seen": 1796923171.868529,
+    "ast_hash": "e74347fc0e19f51800df8d3a0e584b17",
+    "semantic_hash": "e74347fc0e19f51800df8d3a0e584b17"
+  },
+  "make-zip.sh": {
+    "mtime": 1796869528.0013673,
+    "seen": 1796923171.8685308,
+    "ast_hash": "b84e6658c79052b94dfab9c452819a26",
+    "semantic_hash": "b84e6658c79052b94dfab9c452819a26"
+  },
+  "package/metadata.json": {
+    "mtime": 1796869873.5900798,
+    "seen": 1796923171.868532,
+    "ast_hash": "441bf382f21d39f01f2ffae92ce3f0d0",
+    "semantic_hash": "441bf382f21d39f01f2ffae92ce3f0d0"
+  },
+  "README.md": {
+    "mtime": 1796869873.5818613,
+    "seen": 1796923171.8685331,
+    "ast_hash": "97cd9a8dda26ef2d9b9623a777ea3d64",
+    "semantic_hash": "97cd9a8dda26ef2d9b9623a777ea3d64"
+  },
+  "helper/web/index.html": {
+    "mtime": 1796869866.545006,
+    "seen": 1796923171.8685346,
+    "ast_hash": "3bdeadbaf96ac6c804ef85eba02e53fc",
+    "semantic_hash": "3bdeadbaf96ac6c804ef85eba02e53fc"
+  }
+}

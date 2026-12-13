@@ -36,6 +36,7 @@ parola per parola, vinile che gira con la copertina come etichetta, comandi di r
 | **Sinistra** | Testi sincronizzati da [LRCLIB](https://lrclib.net) per qualsiasi player che compaiono parola per parola in maiuscolo; le parole corte sono più piccole |
 | **Basso a sinistra** | Vinile con solchi e copertina come etichetta, arco di avanzamento, pulsanti precedente / play-pausa / successivo, "Now playing", prossimo brano (solo Spotify) e ultimi brani ascoltati |
 | **Alto a destra** | Ora, data e meteo (open-meteo.com) |
+| **Pausa** | Con una finestra massimizzata o a schermo intero lo sfondo si nasconde e si congela (niente CPU/GPU) e riparte appena torni al desktop |
 
 ## Player supportati e filtro "solo musica"
 
@@ -93,7 +94,9 @@ Spotify Web API (coda) ───────┘                                 
   - testi da lrclib.net con cache su disco; cronologia brani persistente;
   - opzionale: OAuth PKCE verso la Spotify Web API per mostrare il prossimo brano in coda.
 - **`package/`** — plugin di sfondo Plasma (`org.luca.spotifyearth`): una `WebEngineView` a schermo intero
-  che carica la pagina e riprova ogni 3 s se il servizio non è ancora attivo. Poiché Plasma non passa i clic
+  che carica la pagina e riprova ogni 3 s se il servizio non è ancora attivo. Tramite il task manager di
+  Plasma si accorge delle finestre massimizzate o a schermo intero e mette in pausa la pagina, chiudendo
+  prima la connessione agli eventi per non accumulare arretrato. Poiché Plasma non passa i clic
   agli sfondi, `main.qml` crea aree cliccabili invisibili sopra i pulsanti (posizioni lette dalla pagina)
   e inoltra clic e hover.
 - **`systemd/spotify-earth-wallpaper.service`** — avvia l'helper con la sessione grafica e lo riavvia

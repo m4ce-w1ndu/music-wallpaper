@@ -1,0 +1,1 @@
+{"nodes": [{"id": "helper_web_index", "label": "helper/web/index.html", "file_type": "code", "source_file": "helper/web/index.html"}], "edges": [{"source": "helper_web_index", "target": "helper_web_app", "relation": "references", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "helper/web/index.html"}], "hyperedges": []}

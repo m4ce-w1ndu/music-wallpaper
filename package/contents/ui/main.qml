@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtWebEngine
 import org.kde.plasma.plasmoid
+import org.kde.taskmanager as TaskManager
 
 WallpaperItem {
     id: root
@@ -22,7 +23,7 @@ WallpaperItem {
         settings.showScrollBars: false
         settings.focusOnNavigationEnabled: false
         settings.playbackRequiresUserGesture: false
-        visible: loadProgress === 100
+        visible: loadProgress === 100 && !root.paused
 
         onLoadingChanged: function(request) {
             if (request.status === WebEngineView.LoadFailedStatus)
@@ -39,6 +40,69 @@ WallpaperItem {
         id: retry
         interval: 3000
         onTriggered: web.url = root.pageUrl + "?r=" + Date.now()
+    }
+
+    // --------------------------------------------------------------- pausa --
+    // Se una finestra massimizzata o a schermo intero copre il desktop, lo
+    // sfondo non si vede: la pagina viene nascosta e "congelata" (niente JS,
+    // niente disegno) e riparte quando torni al desktop.
+    TaskManager.VirtualDesktopInfo { id: desktopInfo }
+    TaskManager.ActivityInfo { id: activityInfo }
+    TaskManager.TasksModel {
+        id: tasks
+        groupMode: TaskManager.TasksModel.GroupDisabled
+        filterByVirtualDesktop: true
+        filterByActivity: true
+        filterMinimized: true
+        virtualDesktop: desktopInfo.currentDesktop
+        activity: activityInfo.currentActivity
+    }
+    Instantiator {
+        id: windows
+        model: tasks
+        delegate: QtObject {
+            readonly property bool covers: model.IsMaximized === true || model.IsFullScreen === true
+            onCoversChanged: root.recount()
+        }
+        onObjectAdded: root.recount()
+        onObjectRemoved: root.recount()
+    }
+
+    property bool covered: false
+    property bool paused: false
+
+    function recount() {
+        let c = false;
+        for (let i = 0; i < windows.count; i++) {
+            const o = windows.objectAt(i);
+            if (o && o.covers) { c = true; break; }
+        }
+        root.covered = c;
+    }
+    // piccolo ritardo: niente pause/ripartenze per un massimizza-e-subito-riduci
+    // (solo per mettere in pausa: al ritorno sul desktop si riparte subito)
+    onCoveredChanged: {
+        if (covered) pauseDelay.restart();
+        else { pauseDelay.stop(); paused = false; }
+    }
+    Timer {
+        id: pauseDelay
+        interval: 800
+        onTriggered: root.paused = root.covered
+    }
+    onPausedChanged: {
+        if (paused) {
+            // chiude la connessione agli eventi, poi nasconde (visible segue
+            // "paused") e congela
+            web.runJavaScript("window.sewPause && window.sewPause(true)", () => {
+                if (root.paused) web.lifecycleState = WebEngineView.LifecycleState.Frozen;
+            });
+        } else {
+            web.lifecycleState = WebEngineView.LifecycleState.Active;
+            web.runJavaScript("window.sewPause && window.sewPause(false)");
+        }
+        for (const k in root.hotspots) root.hotspots[k].visible = !paused;
+        if (paused) hook.stop(); else hook.restart();
     }
 
     // ---------------------------------------------------------------- clic --
