@@ -123,7 +123,8 @@ sudo pacman -S playerctl cava libpulse qt6-webengine
 git clone https://github.com/m4ce-w1ndu/music-wallpaper.git
 cd music-wallpaper
 ./install.sh            # installa/aggiorna plugin + servizio utente
-./install.sh --apply    # ...e lo imposta come sfondo su tutti i desktop
+./install.sh --apply    # ...lo imposta come sfondo su tutti i desktop e riavvia Plasma
+./install.sh --restart-plasma  # aggiorna e riavvia Plasma (serve dopo modifiche a package/)
 ```
 
 Senza git: scarica `music-wallpaper-vX.Y.N.zip` (versione da `VERSION` + numero progressivo) dall'ultima
@@ -213,7 +214,7 @@ systemctl --user restart plasma-plasmashell        # ricarica lo sfondo
 
 - **Grafica (`helper/web/`)**: non serve fare niente: l'helper si accorge dei file cambiati e la
   pagina si ricarica da sola entro un paio di secondi.
-- **Plugin (`package/`)**: rilancia `./install.sh` e riavvia plasmashell.
+- **Plugin (`package/`)**: `./install.sh --restart-plasma` (il QML si ricarica solo riavviando Plasma).
 - **Anteprima nel browser**: <http://127.0.0.1:8765/?demo=1>
 - **Zip locale**: `./make-zip.sh` crea `../music-wallpaper-releases/music-wallpaper-v<VERSION>.zip`
   (stesso contenuto delle release); `./make-zip.sh --bump` incrementa prima la versione.

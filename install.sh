@@ -26,4 +26,8 @@ if [[ "${1:-}" == "--apply" ]]; then
   qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
     for (const d of desktops()) { d.wallpaperPlugin = '$ID'; }"
 fi
+# il QML dello sfondo viene ricaricato solo riavviando plasmashell
+if [[ "${1:-}" == "--apply" || "${1:-}" == "--restart-plasma" ]]; then
+  systemctl --user restart plasma-plasmashell 2>/dev/null || true
+fi
 echo "Fatto. Impostazioni sfondo → tipo 'Music Vinyl' (oppure: ./install.sh --apply)"
