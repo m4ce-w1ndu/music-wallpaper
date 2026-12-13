@@ -952,6 +952,27 @@ def weather_loop():
         time.sleep(900)
 
 
+# ----------------------------------------------------------- auto-reload --
+# Quando un file della pagina cambia, la pagina riceve una nuova "version" e si
+# ricarica da sola (niente più ricarica manuale dello sfondo dopo un update).
+
+def web_version():
+    try:
+        return str(max(int(f.stat().st_mtime) for f in WEB_DIR.rglob("*") if f.is_file()))
+    except ValueError:
+        return "0"
+
+
+def version_loop():
+    last = None
+    while True:
+        v = web_version()
+        if v != last:
+            last = v
+            hub.emit("version", v)
+        time.sleep(2)
+
+
 # --------------------------------------------------------------------- HTTP --
 
 CONTROLS = {"play-pause": ["play-pause"], "next": ["next"], "previous": ["previous"],
@@ -1069,7 +1090,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     load_config()
-    for target in (players.follow, players.poll, run_cava, audio_router, weather_loop, queue_loop):
+    for target in (players.follow, players.poll, run_cava, audio_router, weather_loop, queue_loop,
+                   version_loop):
         threading.Thread(target=target, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True

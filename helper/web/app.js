@@ -397,6 +397,11 @@ function renderWeather(w) {
 // ------------------------------------------------------------------ events --
 function connect() {
   const es = new EventSource("/events");
+  es.addEventListener("version", (e) => {
+    const v = JSON.parse(e.data);
+    if (S.version && S.version !== v) location.reload();   // file della pagina aggiornati
+    S.version = v;
+  });
   es.addEventListener("state", (e) => {
     const prev = S.state.title;
     S.state = JSON.parse(e.data);

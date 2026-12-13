@@ -84,7 +84,7 @@ Spotify Web API (coda) ───────┘                                 
 
 - **`helper/server.py`** — servizio utente systemd scritto con la sola libreria standard Python:
   - serve la pagina su `http://127.0.0.1:8765/` (solo localhost);
-  - `GET /events`: stream Server-Sent Events con `state`, `lyrics`, `history`, `weather`, `spectrum` (~30 fps);
+  - `GET /events`: stream Server-Sent Events con `state`, `lyrics`, `history`, `weather`, `spectrum` (~30 fps), `version` (la pagina si ricarica quando i suoi file cambiano);
   - `POST /control/{play-pause,next,previous,vol-up,vol-down}`: richiede l'header `X-SEW: 1`
     (protezione CSRF: altri siti non possono comandare il player);
   - segue tutti i player con `playerctl --all-players --follow` e filtra la musica (vedi sopra);
@@ -207,7 +207,8 @@ journalctl --user -u spotify-earth-wallpaper -f    # log in diretta
 systemctl --user restart plasma-plasmashell        # ricarica lo sfondo
 ```
 
-- **Grafica (`helper/web/`)**: non serve reinstallare, basta ricaricare lo sfondo.
+- **Grafica (`helper/web/`)**: non serve fare niente: l'helper si accorge dei file cambiati e la
+  pagina si ricarica da sola entro un paio di secondi.
 - **Plugin (`package/`)**: rilancia `./install.sh` e riavvia plasmashell.
 - **Anteprima nel browser**: <http://127.0.0.1:8765/?demo=1>
 - **Zip locale**: `./make-zip.sh` crea `../music-wallpaper-releases/music-wallpaper-v<VERSION>.zip`
