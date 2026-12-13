@@ -21,6 +21,7 @@ parola per parola, vinile che gira con la copertina come etichetta, comandi di r
 - [Opzioni via URL](#opzioni-via-url)
 - [Sviluppo](#sviluppo)
 - [Struttura del progetto](#struttura-del-progetto)
+- [Android](#android)
 - [Limitazioni note](#limitazioni-note)
 - [Disinstallazione](#disinstallazione)
 - [Licenza e crediti](#licenza-e-crediti)
@@ -226,6 +227,7 @@ music-wallpaper/
 ├── install.sh                         # installa/aggiorna (--apply lo imposta come sfondo)
 ├── make-zip.sh                        # zip locale della versione corrente
 ├── VERSION                            # versione del progetto
+├── android/                           # sfondo animato per Android (OpenGL ES 3)
 ├── package/                           # plugin di sfondo Plasma
 │   ├── metadata.json
 │   └── contents/ui/main.qml
@@ -251,6 +253,38 @@ File creati fuori dal progetto:
 | `~/.config/systemd/user/spotify-earth-wallpaper.service` | servizio utente |
 | `~/.config/spotify-earth-wallpaper/config.json` | configurazione |
 | `~/.cache/spotify-earth-wallpaper/` | cache testi, cronologia, token Spotify |
+
+## Android
+
+`android/` contiene la versione per telefono (testata su Pixel 9 Pro): uno sfondo animato nativo in
+OpenGL ES 3 con la stessa scena del desktop (stelle, nebbia con lo stesso shader, temporali, stelle
+cadenti), testi parola per parola da LRCLIB, visualizzatore con la copertina e vinile con prossimo
+brano e ultimi ascoltati. Niente ora e meteo (li mostra già il telefono) e niente pulsanti.
+
+Dalla schermata Home: **tocca il vinile** per play/pausa, **PROSSIMO** per passare al brano
+successivo, un brano **già ascoltato** per rimetterlo (apre il link del brano in Spotify, che lo fa
+partire, e torna subito alla Home: è l'unico modo affidabile, perché Spotify ignora "riproduci questo
+brano" dalle app non autorizzate e "precedente" segue la sua playlist, non la cronologia).
+
+- **Player**: legge la sessione multimediale di Android, preferendo Spotify e ripiegando sul lettore
+  che sta suonando. Serve l'accesso alle notifiche; con un APK installato a mano:
+  Info app → ⋮ → "Consenti impostazioni limitate".
+- **Spettro**: `android.media.audiofx.Visualizer` sull'uscita audio. Serve il permesso microfono,
+  ma non registra niente.
+- **Schermata di blocco**: restano stelle, nebbia, lampi e un vinile più piccolo (orologio, scheda del
+  player e notifiche li mette già Android); il resto compare sulla Home.
+- **Consumi**: 30 fps mentre suona, 15 in pausa, fermo quando lo sfondo non si vede.
+
+```bash
+android/build.sh            # -> android/SpotifyVinyl-v<VERSION>.apk
+android/build.sh --send     # ...e lo manda al telefono con KDE Connect
+android/build.sh --install  # ...o lo installa via adb (debug USB o wireless)
+```
+
+Servono JDK 17, Android SDK e Gradle 8.9 in `~/Android` (percorsi modificabili con `JAVA_HOME`,
+`ANDROID_HOME`, `GRADLE`). La chiave di firma resta fuori dal progetto, in
+`~/.config/spotify-vinyl/keystore.properties` (o dove indica `SPOTIFY_VINYL_KEYS`); senza, l'APK viene
+firmato con la chiave di debug. Gli APK e i file di build non finiscono in git.
 
 ## Limitazioni note
 

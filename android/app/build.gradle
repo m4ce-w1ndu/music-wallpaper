@@ -1,0 +1,43 @@
+plugins { id "com.android.application" }
+
+def versionFile = rootProject.file("../VERSION")
+def ver = versionFile.exists() ? versionFile.text.trim() : "1.0"
+
+// Chiave di firma personale, fuori dal progetto (non finisce nello zip né in git).
+// Percorso alternativo con la variabile SPOTIFY_VINYL_KEYS.
+def keysFile = new File(System.getenv("SPOTIFY_VINYL_KEYS") ?: "${System.getProperty("user.home")}/.config/spotify-vinyl/keystore.properties")
+def keys = new Properties()
+if (keysFile.exists()) keysFile.withInputStream { keys.load(it) }
+
+android {
+    namespace "org.luca.spotifyvinyl"
+    compileSdk 35
+    defaultConfig {
+        applicationId "org.luca.spotifyvinyl"
+        minSdk 29
+        targetSdk 35
+        versionCode ver.tokenize(".")[0].toInteger() * 1000 + ver.tokenize(".")[1].toInteger()   // 1.10 -> 1010
+        versionName ver
+    }
+    signingConfigs {
+        if (keys.storeFile) {
+            release {
+                storeFile file(keys.storeFile)
+                storePassword keys.storePassword
+                keyAlias keys.keyAlias
+                keyPassword keys.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // senza la chiave personale ripiega su quella di debug (con un avviso)
+            signingConfig keys.storeFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

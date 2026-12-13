@@ -5,6 +5,7 @@ previous-wallpaper.txt
 # Placeholder vuoti
 helper/web/fonts/Montserrat.ttf
 helper/web/fonts/OFL.txt
+android/app/src/main/assets/fonts/OFL.txt
 
 # Python
 __pycache__/
