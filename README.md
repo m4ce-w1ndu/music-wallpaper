@@ -31,8 +31,8 @@ parola per parola, vinile che gira con la copertina come etichetta, comandi di r
 
 | Area | Cosa mostra |
 |---|---|
-| **Sfondo** | ~3500 stelle (three.js/WebGL) che ruotano lentamente e pulsano con i bassi, stelle cadenti, nebbia che pulsa a tempo e si illumina con lampi colorati come in un temporale |
-| **Centro** | Visualizzatore circolare a 128 barre speculari (64 bande da `cava`, solo audio del player attivo) con la copertina in un cerchio luminoso che pulsa e gira |
+| **Sfondo** | ~3500 stelle (three.js/WebGL) che ruotano lentamente e pulsano con i bassi, stelle cadenti, nebbia che pulsa a tempo e si illumina con lampi come in un temporale, di solito nel colore della copertina |
+| **Centro** | Visualizzatore circolare a 128 barre speculari (64 bande da `cava`, solo audio del player attivo) con la copertina in un cerchio luminoso che pulsa; l'alone prende il colore più vivo della copertina |
 | **Sinistra** | Testi sincronizzati da [LRCLIB](https://lrclib.net) per qualsiasi player che compaiono parola per parola in maiuscolo; le parole corte sono più piccole |
 | **Basso a sinistra** | Vinile con solchi e copertina come etichetta, arco di avanzamento, pulsanti precedente / play-pausa / successivo, "Now playing", prossimo brano (solo Spotify) e ultimi brani ascoltati |
 | **Alto a destra** | Ora, data e meteo (open-meteo.com) |

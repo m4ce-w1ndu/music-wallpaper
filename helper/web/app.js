@@ -174,9 +174,11 @@ function drawViz(t, dt) {
     vctx.lineTo(ca * (r0 + len), sa * (r0 + len));
   }
   // alone finto (due tratti larghi e trasparenti) al posto di shadowBlur, molto più leggero
-  vctx.strokeStyle = "rgba(200,225,255,0.10)"; vctx.lineWidth = 9; vctx.stroke();
-  vctx.strokeStyle = "rgba(210,230,255,0.22)"; vctx.lineWidth = 5; vctx.stroke();
-  vctx.strokeStyle = "rgba(240,246,255,0.95)"; vctx.lineWidth = 2.4; vctx.stroke();
+  const [ar, ag, ab] = stepAccent(dt);
+  const core = [ar, ag, ab].map((v) => Math.round(v * 0.15 + 245 * 0.85)).join(",");
+  vctx.strokeStyle = `rgba(${ar},${ag},${ab},0.14)`; vctx.lineWidth = 9; vctx.stroke();
+  vctx.strokeStyle = `rgba(${ar},${ag},${ab},0.28)`; vctx.lineWidth = 5; vctx.stroke();
+  vctx.strokeStyle = `rgba(${core},0.95)`; vctx.lineWidth = 2.4; vctx.stroke();
   vctx.restore();
 
   const pulse = (1 + bass * 0.06).toFixed(3);
@@ -268,6 +270,55 @@ function updateLyrics() {
   }
 }
 
+// ------------------------------------------------------ colore dalla copertina --
+// Il colore più "vivo" della copertina tinge l'alone del visualizzatore, della
+// copertina al centro e i lampi nella nebbia. Cambia con una dissolvenza.
+const NEUTRAL = [200, 225, 255];
+const accent = { cur: [...NEUTRAL], target: [...NEUTRAL], url: "" };
+function coverColor(url) {
+  if (!url || url === accent.url) return;
+  accent.url = url;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 24;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 24, 24);
+      const d = g.getImageData(0, 0, 24, 24).data;
+      let best = 0, sum = [0, 0, 0], wsum = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], gg = d[i + 1], b = d[i + 2];
+        const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        const sat = mx ? (mx - mn) / mx : 0, val = mx / 255;
+        const w = Math.pow(sat, 2) * val * (val > 0.2 ? 1 : 0);  // colori saturi e non troppo scuri
+        if (w > 0) { sum[0] += r * w; sum[1] += gg * w; sum[2] += b * w; wsum += w; best = Math.max(best, sat); }
+      }
+      if (wsum < 3 || best < 0.25) { accent.target = [...NEUTRAL]; return; }   // copertina in bianco e nero
+      let col = sum.map((v) => v / wsum);
+      // stessa luminosità per tutti: luminoso ma non bianco
+      const mx = Math.max(...col);
+      col = col.map((v) => (v / mx) * 255);
+      accent.target = col.map((v) => Math.round(v * 0.75 + 255 * 0.25));
+    } catch { accent.target = [...NEUTRAL]; }
+  };
+  img.onerror = () => { accent.target = [...NEUTRAL]; };
+  img.src = url;
+}
+let accentShown = "";
+function stepAccent(dt) {
+  const k = 1 - Math.exp(-dt * 2.5);
+  for (let i = 0; i < 3; i++) accent.cur[i] += (accent.target[i] - accent.cur[i]) * k;
+  const [r, g, b] = accent.cur.map(Math.round);
+  const css = `${r},${g},${b}`;
+  if (css !== accentShown) {
+    accentShown = css;
+    document.documentElement.style.setProperty("--glow", `rgba(${css},0.55)`);
+    smokeFx.setAccent?.(accent.cur);
+  }
+  return [r, g, b];
+}
+
 // -------------------------------------------------------------- vinyl + list --
 const moonwrap = $("#moonwrap");
 const progress = $("#progress circle");
@@ -289,6 +340,7 @@ function renderNow() {
   if (active) document.body.classList.remove("off");
   else if (!document.body.classList.contains("off"))
     offTimer = setTimeout(() => document.body.classList.add("off"), 4000);
+  coverColor(st.art);
   document.body.classList.toggle("playing", playing);
   document.body.classList.toggle("idle", !playing);
   $("#now .title").textContent = active ? st.title : "Musica";

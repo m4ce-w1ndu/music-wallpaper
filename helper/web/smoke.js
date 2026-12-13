@@ -26,6 +26,7 @@ export function createSmoke(renderer, { beat, getBass = () => 0, isPlaying, amou
   const parts = [];
   let lastT = 0, ambient = 0, lastBeat = 0, boost = 0, skip = 0;
   let bolts = [];
+  let accentRGB = null;
   let nextStorm = performance.now() + 5000 + Math.random() * 6000;
 
   // ------------------------------------------------------------- GPU setup --
@@ -184,7 +185,8 @@ export function createSmoke(renderer, { beat, getBass = () => 0, isPlaying, amou
   // Temporale: catena di 4-8 lampi, ognuno parte poco dopo il precedente da una
   // zona di nube vicina; ogni tanto la catena si divide in due rami.
   function startStorm(t) {
-    const c0 = COLORS[(Math.random() * COLORS.length) | 0];
+    // di solito il colore della copertina, ogni tanto uno dei colori "classici"
+    const c0 = accentRGB && Math.random() < 0.75 ? accentRGB.map(Math.round) : COLORS[(Math.random() * COLORS.length) | 0];
     const seed = cloudNear(Math.random() * w, h * (0.25 + Math.random() * 0.5)) ||
                  { x: Math.random() * w, y: h * (0.3 + Math.random() * 0.5) };
     const n = 4 + ((Math.random() * 5) | 0);
@@ -265,6 +267,7 @@ export function createSmoke(renderer, { beat, getBass = () => 0, isPlaying, amou
 
   return {
     flashNow: (t = performance.now()) => startStorm(t),
+    setAccent: (rgb) => { accentRGB = rgb ? [...rgb] : null; },
     // aggiorna la simulazione e il buffer di densità (a frame alterni se non ci sono lampi)
     frame(t) {
       if (!bolts.length && (skip++ & 1)) return;
