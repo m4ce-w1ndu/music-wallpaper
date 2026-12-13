@@ -47,10 +47,6 @@ WallpaperItem {
     // nel livello più alto della finestra; il resto del desktop resta com'è.
     property var hotspots: ({})
 
-    function pageLog(msg) {
-        web.runJavaScript(`window.sewLog && window.sewLog(${JSON.stringify(msg)})`);
-    }
-
     Component {
         id: hotspotComponent
         MouseArea {
@@ -73,7 +69,6 @@ WallpaperItem {
             if (!h || h.parent !== top) {
                 h = hotspotComponent.createObject(top, { cmd: r.cmd });
                 root.hotspots[r.cmd] = h;
-                root.pageLog("hotspot " + r.cmd + " @ " + Math.round(r.x) + "," + Math.round(r.y) + " in " + top);
             }
             const p = web.mapToItem(top, r.x, r.y);
             h.x = p.x; h.y = p.y; h.width = r.w; h.height = r.h;
