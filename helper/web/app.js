@@ -280,8 +280,15 @@ function placeOnArc(el, angleDeg, gap = 26, rotate = 0.55) {
   el.style.transform = `translate(${x}px, ${y}px) translateY(-50%) rotate(${angleDeg * rotate}deg)`;
 }
 
+let offTimer = 0;
 function renderNow() {
   const st = S.state, playing = st.status === "Playing", active = !!st.title && st.status !== "Stopped";
+  // nessun player musicale: dopo qualche secondo restano solo stelle, nebbia e orologio
+  // (la pagina parte già spenta: all'avvio senza musica il vinile non compare mai)
+  clearTimeout(offTimer);
+  if (active) document.body.classList.remove("off");
+  else if (!document.body.classList.contains("off"))
+    offTimer = setTimeout(() => document.body.classList.add("off"), 4000);
   document.body.classList.toggle("playing", playing);
   document.body.classList.toggle("idle", !playing);
   $("#now .title").textContent = active ? st.title : "Musica";
@@ -355,7 +362,8 @@ window.sewLog = (msg) =>
 const ctrlButtons = [...document.querySelectorAll("#controls button")];
 window.sewRects = () => ctrlButtons.map((b) => {
   const r = b.getBoundingClientRect();
-  return { cmd: b.dataset.cmd, x: r.left, y: r.top, w: r.width, h: r.height };
+  const off = document.body.classList.contains("off");   // niente musica: pulsanti nascosti, niente clic
+  return { cmd: b.dataset.cmd, x: r.left, y: r.top, w: off ? 0 : r.width, h: off ? 0 : r.height };
 });
 window.sewCmd = (cmd) => {
   const b = ctrlButtons.find((x) => x.dataset.cmd === cmd);

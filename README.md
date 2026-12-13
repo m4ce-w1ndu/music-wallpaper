@@ -36,6 +36,7 @@ parola per parola, vinile che gira con la copertina come etichetta, comandi di r
 | **Sinistra** | Testi sincronizzati da [LRCLIB](https://lrclib.net) per qualsiasi player che compaiono parola per parola in maiuscolo; le parole corte sono più piccole |
 | **Basso a sinistra** | Vinile con solchi e copertina come etichetta, arco di avanzamento, pulsanti precedente / play-pausa / successivo, "Now playing", prossimo brano (solo Spotify) e ultimi brani ascoltati |
 | **Alto a destra** | Ora, data e meteo (open-meteo.com) |
+| **Senza musica** | Dopo 4 s senza un player musicale attivo restano solo stelle, nebbia, ora e meteo |
 | **Pausa** | Con una finestra massimizzata o a schermo intero lo sfondo si nasconde e si congela (niente CPU/GPU) e riparte appena torni al desktop |
 
 ## Player supportati e filtro "solo musica"

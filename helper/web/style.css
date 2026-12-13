@@ -219,7 +219,10 @@ body.playing #pp .play { display: none; }
 #weather .sep { opacity: 0.4; }
 
 body.idle #lyrics, body.idle #viz { opacity: 0.35; }
-#viz, #lyrics { transition: opacity 1s ease; }
+/* nessun player musicale: restano stelle, nebbia, orologio e meteo */
+body.off #lyrics, body.off #viz, body.off #moonwrap { opacity: 0; }
+#moonwrap { transition: opacity 1.5s ease; }
+#viz, #lyrics { transition: opacity 1.5s ease; }
 
 /* ------------------------------------------------------------- up next -- */
 #upnext { display: none; align-items: center; gap: 10px; }
