@@ -22,6 +22,7 @@ import os
 import queue
 import re
 import secrets
+import signal
 import subprocess
 import tempfile
 import threading
@@ -736,6 +737,9 @@ noise_reduction = 55
 """
 
 RUN_DIR = Path(tempfile.mkdtemp(prefix="sew-"))
+# cava e parec avviati da noi: allo spegnimento vanno chiusi a mano, perché cava
+# bloccato sulla fifo ignora il SIGTERM e systemd aspetterebbe il timeout.
+CHILDREN = set()
 FIFO = RUN_DIR / "audio.fifo"
 
 
@@ -812,6 +816,7 @@ def audio_router():
         if proc:
             proc.kill()
             proc.wait()
+            CHILDREN.discard(proc)
             proc = None
 
     while True:
@@ -844,6 +849,7 @@ def audio_router():
                             ["parec", *target, "--raw", "--format=s16le", f"--rate={RATE}",
                              f"--channels={CH}", "--latency-msec=20", "--client-name=music-wallpaper"],
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                        CHILDREN.add(proc)
                         log(f"audio: {player} → " + (f"stream {src[1]}" if src[0] == "stream" else "monitor di sistema"))
                     except FileNotFoundError:
                         log("parec non trovato: installa 'libpulse'")
@@ -875,6 +881,7 @@ def run_cava():
         try:
             proc = subprocess.Popen(["cava", "-p", str(conf)], stdout=subprocess.PIPE,
                                     stderr=subprocess.DEVNULL, text=True, bufsize=1)
+            CHILDREN.add(proc)
             silent = 0
             for line in proc.stdout:
                 vals = [int(v) for v in line.strip().rstrip(";").split(";") if v]
@@ -889,6 +896,7 @@ def run_cava():
                 if hub.has_clients():
                     hub.emit("spectrum", vals, keep=False)
             proc.wait()
+            CHILDREN.discard(proc)
         except FileNotFoundError:
             log("cava non trovato: installa 'cava'")
             time.sleep(30)
@@ -1088,7 +1096,18 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
 
+def shutdown(*_):
+    for p in list(CHILDREN):
+        try:
+            p.kill()
+        except Exception:  # noqa: BLE001
+            pass
+    os._exit(0)
+
+
 def main():
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
     load_config()
     for target in (players.follow, players.poll, run_cava, audio_router, weather_loop, queue_loop,
                    version_loop):
